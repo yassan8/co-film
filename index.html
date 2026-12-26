@@ -2,9 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta name="cofilm-build" content="3962a517e6d6fc2a3f618afe8dcbdc2abd22320c14c7d69467f156d99ae3df6e">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>co-film</title>
 <meta name="description" content="光学薄膜の設計・解析。材料の分散と吸収、偏光、入射角、膜厚公差を比較できます。Optical thin film design and analysis in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%23174d8a' stroke-width='2' stroke-linejoin='round'%3E%3Cpath fill='%23c3dcf5' d='M3 13 20 5l17 8-17 8z'/%3E%3Cpath fill='none' d='m3 20 17 8 17-8M3 27l17 8 17-8'/%3E%3C/g%3E%3C/svg%3E">
@@ -162,6 +163,8 @@ dialog .titlebar{background:#dbeafe;cursor:default}
 dialog form{padding:14px}
 dialog .actions{border-top:1px solid var(--line);margin:12px -14px -14px;padding:10px 14px;display:flex;justify-content:flex-end;gap:6px}
 dialog .actions button{min-width:72px;height:28px}
+dialog .update p{margin:0 0 9px}
+dialog .update p:last-child{margin:0}
 dialog .error{color:var(--danger);margin-top:6px}
 dialog label.field{margin-bottom:8px}
 .designScope{min-width:0;border:0;margin:0;padding:0}
@@ -1977,6 +1980,21 @@ co-film 0.3　光学薄膜設計|co-film 0.3 · Optical thin film design
 停止|Stop
 閉じる|Close
 キャンセル|Cancel
+更新を確認…|Check for updates…
+co-film の更新|co-film update
+更新を確認しています…|Checking for updates…
+新しいバージョンがあります。更新しますか？|A new version is available. Update now?
+最新バージョンです。再読み込みしますか？|You have the latest version. Reload it?
+現在の設計と設定をこのタブに引き継いで再計算します。候補一覧、公差結果、元に戻す履歴は消去されます。|This tab will keep your design and settings and recalculate the current stack. The candidate list, tolerance results and undo history will be cleared.
+ビルド|Build
+更新ファイルを取得しています…|Downloading the update…
+更新ファイルを確認できませんでした。設計は開いたままです。通信状態を確認し、［ヘルプ］から再度お試しください。|The update could not be verified. Your design is still open. Check your connection and try again from Help.
+設計をこのタブに引き継げないため、更新を中止しました。設計を JSON で保存し、ブラウザーの保存設定と空き容量を確認してください。|Update stopped because this tab could not keep your design. Save a JSON copy and check the browser’s storage settings and available space.
+計算や読み込みが終わってから、もう一度更新を確認してください。|Wait until the calculation or import finishes, then check for updates again.
+更新しました。現在の設計を再計算しました。|Updated and recalculated the current design.
+設計を復元しました。更新を再度確認してください。|Your design was restored. Please check for updates again.
+この版では設計を復元できませんでした。更新前の設計を JSON で保存してください。|This version could not restore the design. Save the original design as JSON.
+JSON を保存|Save JSON
 適用|Apply
 ファイル|File
 編集|Edit
@@ -2605,6 +2623,166 @@ const HelpEN={
  about:`<p>Offline prototype for optical thin film design and analysis.</p><p>Film data from RefractiveIndex.INFO v2026-05-24 (CC0). Verify source conditions against your own process. Manufacturing results have not been validated.</p>`
 };
 
+// Only the Pages build has a build id and permits same-origin version checks.
+// All optical data stays in this tab. Never clear a GitHub Pages origin's caches.
+const WebUpdate=(()=>{
+  const current=document.querySelector('meta[name="cofilm-build"]')?.content;
+  const digest=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+  if(!digest(current)||window.top!==window||!/^https?:$/.test(location.protocol)||!isSecureContext)return null;
+
+  const key='co-film.update.v1:'+location.pathname;
+  const title='co-film の更新';
+  const problem='更新ファイルを確認できませんでした。設計は開いたままです。通信状態を確認し、［ヘルプ］から再度お試しください。';
+  const storageError='設計をこのタブに引き継げないため、更新を中止しました。設計を JSON で保存し、ブラウザーの保存設定と空き容量を確認してください。';
+  const busy='計算や読み込みが終わってから、もう一度更新を確認してください。';
+  const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+  let job=null,dismissed='',deferred=0,editor;
+  const base=new URL(location.pathname,location.origin);
+  function read(){
+    const v=new URLSearchParams(location.search).get('v');
+    if(!v||!/^[a-f0-9]{24}$/.test(v))return null;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(key));
+      if(saved?.v===v&&digest(saved.build)&&saved.state?.project)return saved;
+    }catch{/* The app is usable even with browser storage disabled. */}
+    return null;
+  }
+  function finish(saved){
+    // Restore unrelated URL options locally, without attaching them to the fetch.
+    const url=new URL(location.href);
+    url.search=saved.search;
+    url.searchParams.set('v',saved.v);
+    url.searchParams.set('lang',Locale.lang);
+    url.hash=saved.hash;
+    try{history.replaceState(history.state,'',url);}catch{}
+    try{sessionStorage.removeItem(key);}catch{}
+    return saved.build===current?'更新しました。現在の設計を再計算しました。':'設計を復元しました。更新を再度確認してください。';
+  }
+  async function get(run,url,checkOnly){
+    const timer=setTimeout(()=>run.abort.abort(),checkOnly?30000:90000);
+    try{
+      const r=await fetch(url,{mode:'same-origin',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
+        cache:checkOnly?'no-store':'reload',signal:run.abort.signal});
+      if(!r.ok)throw Error(problem);
+      if(checkOnly){
+        const text=await r.text();
+        if(text.length>1024)throw Error(problem);
+        const data=JSON.parse(text);
+        if(data.format!=='co-film/web-1'||!digest(data.build)||!digest(data.sha256)||
+           !Number.isSafeInteger(data.bytes)||data.bytes<1)throw Error(problem);
+        return data;
+      }
+      if(!/^text\/html\b/i.test(r.headers.get('content-type')||''))throw Error(problem);
+      return await r.arrayBuffer();
+    }finally{clearTimeout(timer);}
+  }
+  function idle(){
+    return !document.hidden&&!editor.busy()&&!document.querySelector(
+      'dialog[open],.menu,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus,.window :active,#tree :active');
+  }
+  function later(){
+    clearTimeout(deferred);
+    deferred=setTimeout(()=>check(false),30000);
+  }
+  function stop(run){
+    run.abort.abort();
+    if(job===run)job=null;
+  }
+  function show(run,body,confirm=false,progress=false){
+    const el=$('dialog');
+    run.open=true;
+    el.style.width='455px';
+    el.setAttribute('aria-labelledby','updateTitle');
+    el.innerHTML='<div class="titlebar"><b id="updateTitle">'+esc(Locale.t(title))+'</b><div class="controls">'+
+      '<button type="button" class="icon flat" id="xDlg" aria-label="'+esc(Locale.t('閉じる'))+'">'+icon('close')+'</button></div></div>'+
+      '<form class="update"><div class="help" role="status">'+body+'</div><div class="actions">'+
+      (confirm?'<button type="submit" class="primary">OK</button>':'')+
+      '<button id="cancel" type="button">'+esc(Locale.t(confirm||progress?'キャンセル':'閉じる'))+'</button></div></form>';
+    const close=()=>{
+      if(run.prompt)dismissed=run.prompt;
+      stop(run);el.removeAttribute('aria-labelledby');el.onclose=null;el.close();
+    };
+    $('cancel').onclick=$('xDlg').onclick=close;
+    el.onclose=()=>{if(!el.open)close();};
+    el.querySelector('form').onsubmit=e=>{
+      e.preventDefault();
+      if(confirm&&job===run){run.prompt='';void apply(run);}
+    };
+    if(!el.open)el.showModal();
+    $('cancel').focus();
+  }
+  const line=s=>'<p>'+esc(Locale.t(s))+'</p>';
+  const live=run=>job===run&&(!run.open||$('dialog').open);
+  function failure(run,text){
+    if(!live(run))return;
+    if(run.open||run.manual)show(run,line(text));
+    else stop(run);
+  }
+  async function check(manual=true){
+    if(job){
+      if(!manual||job.open)return;
+      stop(job); // A manual request takes precedence over a silent check.
+    }
+    clearTimeout(deferred);
+    if(!manual&&!idle())return later();
+    const run=job={manual,abort:new AbortController()};
+    if(manual&&editor.busy())return show(run,line(busy));
+    if(manual)show(run,line('更新を確認しています…'),false,true);
+    try{
+      const url=new URL('version.json',base);
+      url.searchParams.set('__cofilm_vcheck',String(Date.now()));
+      const release=await get(run,url,true);
+      if(!live(run))return;
+      const changed=release.build!==current;
+      if(!manual){
+        if(!changed||dismissed===release.build)return stop(run);
+        if(!idle()){stop(run);return later();}
+      }
+      if(editor.busy())return show(run,line(busy));
+      run.release=release;run.prompt=release.build;
+      show(run,line(changed?'新しいバージョンがあります。更新しますか？':'最新バージョンです。再読み込みしますか？')+
+        line('現在の設計と設定をこのタブに引き継いで再計算します。候補一覧、公差結果、元に戻す履歴は消去されます。')+
+        '<p class="dim">'+esc(Locale.t('ビルド'))+'　<code>'+current.slice(0,10)+'</code>'+
+        (changed?' → <code>'+release.build.slice(0,10)+'</code>':'')+'</p>',true);
+    }catch{failure(run,problem);}
+  }
+  async function apply(run){
+    if(editor.busy())return show(run,line(busy));
+    show(run,line('更新ファイルを取得しています…'),false,true);
+    let error=problem,checkpoint=false;
+    try{
+      const next=new URL(base),v=token(),release=run.release;
+      next.searchParams.set('v',v);
+      next.searchParams.set('lang',Locale.lang);
+      const bytes=await get(run,next,false);
+      if(!live(run))return;
+      if(bytes.byteLength!==release.bytes)throw Error(problem);
+      const hash=await crypto.subtle.digest('SHA-256',bytes);
+      const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+      const head=new TextDecoder().decode(bytes.slice(0,4096));
+      if(hex!==release.sha256||!head.includes('<meta name="cofilm-build" content="'+release.build+'">'))throw Error(problem);
+      if(!live(run))return;
+      if(editor.busy())return show(run,line(busy));
+      // No async work after taking the checkpoint. Save only input data, never cached scores.
+      error=storageError;
+      const value=JSON.stringify({v,build:release.build,search:location.search,hash:location.hash,state:editor.snapshot()});
+      sessionStorage.setItem(key,value);checkpoint=true;
+      if(sessionStorage.getItem(key)!==value)throw Error(storageError);
+      error=problem;
+      location.replace(next.href);
+    }catch{
+      if(checkpoint)try{sessionStorage.removeItem(key);}catch{}
+      failure(run,error);
+    }
+  }
+  function install(handlers){
+    editor=handlers;
+    setTimeout(()=>check(false),30000);
+    setInterval(()=>check(false),300000);
+  }
+  return {read,finish,check,install};
+})();
+
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const graphic=(body,size=16)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -2657,7 +2835,7 @@ const Desktop=(()=>{
       ['ウィンドウ',[['tile','自動整列'],['cascade','重ねて表示'],['reset','標準配置に戻す'],null,...list().map(k=>['show:'+k,descriptions[k][0],state(k).folded?'折りたたみ':k===active?'選択中':''])]],
       ['最適化','optimize'],
       ['解析',[...['spectrum','angle','map','polarization','field','table','check','tolerance','measure'].map(k=>['show:'+k,descriptions[k][0]])]],
-      ['設定','settings'],['ヘルプ',[['manual:ja','Manual（日本語）','↗'],['manual:en','Manual (ENG)','↗'],['manual:cli','Windows CLI (x64)','↗'],['manual:mac','Mac CLI（試用版）','↗'],null,['guide','操作ガイド'],['physics','計算条件と制限'],['agent','AI から使う'],['about','co-film について']]]
+      ['設定','settings'],['ヘルプ',[['manual:ja','Manual（日本語）','↗'],['manual:en','Manual (ENG)','↗'],['manual:cli','Windows CLI (x64)','↗'],['manual:mac','Mac CLI（試用版）','↗'],null,['guide','操作ガイド'],['physics','計算条件と制限'],['agent','AI から使う'],null,...(WebUpdate?[['checkUpdate','更新を確認…']]:[]),['about','co-film について']]]
     ];
   }
   function hideMenu() {
@@ -2832,7 +3010,31 @@ const Desktop=(()=>{
     pinned=!pinned;saveNav('Pinned',pinned);
     syncNav(true);layout();
   }
-  function init(draw,run) {
+  function snapshot(){
+    const windows=list().sort((a,b)=>+state(a).el.style.zIndex- +state(b).el.style.zIndex).map(k=>{
+      const {rect,tile,folded,max}=state(k);
+      return {k,rect,tile,folded,max};
+    });
+    return {windows,active,auto,pinned,open:!tree.hidden,scroll:desk.scrollTop};
+  }
+  function resume(view){
+    if(!Array.isArray(view?.windows))return false;
+    const windows=view.windows.filter(s=>states.has(s?.k)&&['x','y','w','h'].every(i=>Number.isFinite(s.rect?.[i])));
+    if(!windows.length&&view.windows.length)return false;
+    auto=view.auto!==false;
+    pinned=view.pinned===true;syncNav(view.open===true);
+    for(const v of windows){
+      const s=state(v.k),t=v.tile;
+      s.open=true;s.rect=v.rect;s.folded=!!v.folded;s.max=!!v.max&&!s.folded;
+      s.tile=t&&Number.isInteger(t.n)&&t.n>0&&Number.isInteger(t.col)&&t.col>=0&&t.col<t.n?t:null;
+      s.el.style.zIndex=++Z;
+    }
+    focus(view.active);layout();
+    if(narrow()&&windows.some(v=>v.max))desk.style.overflow='hidden';
+    if(Number.isFinite(view.scroll))desk.scrollTop=view.scroll;
+    return true;
+  }
+  function init(draw,run,view) {
     render=draw;execute=run;
     $('menus').innerHTML=menuItems().map(([title,entries],i)=>'<div class="menuitem"><button id="menu-'+i+
       '" data-menu="'+i+'"'+(Array.isArray(entries)?' aria-expanded="false" aria-haspopup="menu"':'')+'>'+title+'</button></div>').join('');
@@ -2899,9 +3101,9 @@ const Desktop=(()=>{
     });
     Locale.chrome();
     new ResizeObserver(layout).observe(desk);
-    arrange('reset');
+    if(!resume(view))arrange('reset');
   }
-  return {init,open,visible,list,body,arrange,showNav,focus,hideMenu,layout};
+  return {init,snapshot,open,visible,list,body,arrange,showNav,focus,hideMenu,layout};
 })();
 
 /* Assign categorical slots from the published co-opt colour previews.
@@ -2977,7 +3179,7 @@ const Colour=(()=>{
       return cols[j].map((x,h)=>Math.round(x+(cols[j+1][h]-x)*(f-j)));
     });
   }
-  return {names,mapNames,pref,defaults,sets,lines,save,tag,style,film,onWhite,ink,luminance,ramp};
+  return {names,mapNames,pref,assign,defaults,sets,lines,save,tag,style,film,onWhite,ink,luminance,ramp};
 })();
 if(typeof module!=='undefined')module.exports=Colour;
 
@@ -3066,6 +3268,16 @@ const PlotView=(()=>{
   const states=new Map(),active=new Map();
   function detach(k){active.get(k)?.dispose();active.delete(k);}
   function clear(k){if(k===undefined)states.clear();else states.delete(k);}
+  function snapshot(){
+    return Array.from(states,([key,{signature,range}])=>({key,signature,range}))
+      .filter(s=>s.range&&['spectrum','angle','field','map'].includes(s.key));
+  }
+  function resume(items){
+    if(!Array.isArray(items))return;
+    for(const s of items)if(s&&['spectrum','angle','field','map'].includes(s.key)&&Array.isArray(s.range)){
+      states.set(s.key,{signature:s.signature,range:null,resume:s.range,history:[],wheel:0});
+    }
+  }
   const span=(r,i)=>r[i+1]-r[i];
   const tolerance=(r,i)=>Math.max(Math.abs(r[i]),Math.abs(r[i+1]),span(r,i))*Number.EPSILON*16;
   const same=(a,b)=>a.every((n,i)=>Math.abs(n-b[i])<=Math.max(tolerance(a,i&2),tolerance(b,i&2)));
@@ -3155,6 +3367,10 @@ const PlotView=(()=>{
     }
     function setBase(home,vertical){
       base=home.slice();limits=[home[0],home[1],...vertical];
+      if(state.resume){
+        try{state.range=validate(state.resume,base,limits);}catch{/* Discard outdated ranges. */}
+        delete state.resume;
+      }
       sync();return range();
     }
     function queue(wheel=false){
@@ -3302,7 +3518,7 @@ const PlotView=(()=>{
       }};
     active.set(k,controller);return controller;
   }
-  return {attach,detach,clear,get:k=>active.get(k),transform,validate,describe,displayNumber};
+  return {attach,detach,clear,snapshot,resume,get:k=>active.get(k),transform,validate,describe,displayNumber};
 })();
 if(typeof module!=='undefined')module.exports=PlotView;
 
@@ -3659,7 +3875,7 @@ const AngleMap=(()=>{
     }
     paint(W,H);
   }
-  return {draw};
+  return {draw,has:key=>Object.hasOwn(choices,key)};
 })();
 
 /* Film data selector. One source per material, with an explicit scope for
@@ -4177,7 +4393,7 @@ const FilmPicker=(()=>{
     const val=$('command').value.trim();if(!val)return;
     if (val.startsWith('{')) {
       const obj=JSON.parse(val);
-      if (obj.format||obj.project||obj.film) return importJSON(obj,t('入力 JSON')).catch(e=>message(e.message));
+      if (obj.format||obj.project||obj.film) return loading(()=>importJSON(obj,t('入力 JSON')));
       throw Error('co-film/2 の設計または co-opt filmSpectrum を入力してください。');
     }
     if(val==='inspect')return appendLog(JSON.stringify(p,null,2));
@@ -4515,10 +4731,13 @@ const FilmPicker=(()=>{
       else if(restored)updateStatus('候補を再計算しました');
     }
   }
-  $('inputFile').onchange=async e=>{
+  async function loading(task){
+    imports++;
+    try{await task();}catch(err){message(err.message);}finally{imports--;}
+  }
+  $('inputFile').onchange=e=>{
     const f=e.target.files[0];if(!f)return;
-    try{await importJSON(JSON.parse(await readFile(f)),f.name);}
-    catch(err){message(err.message);}
+    return loading(async()=>importJSON(JSON.parse(await readFile(f)),f.name));
   };
   function stopWorker() {
     if(worker)worker.terminate();
@@ -4630,6 +4849,7 @@ const FilmPicker=(()=>{
       return dialog(help[cmd][0],'<div class="help">'+figure+(Locale.lang==='en'?HelpEN[cmd]:help[cmd][1])+'</div>',null,'',figure?670:550);
     }
     switch(cmd) {
+      case 'checkUpdate':return WebUpdate?.check();
       case 'manual':{
         const path=arg==='cli'||arg==='mac'?'manual/'+Locale.lang+'/'+arg+'.html':'manual/'+(arg==='en'?'en':'ja')+'/index.html';
         window.open(new URL(path,location.href).href,'_blank','noopener,noreferrer');
@@ -4767,7 +4987,7 @@ const FilmPicker=(()=>{
     const target=e.target.closest('[data-target]');
     if(target)targetForm(+target.dataset.target);
   });
-  let dragged=null;
+  let dragged=null,imports=0;
   $('desk').addEventListener('dragstart',e=>{
     if(!e.target.matches('.grip'))return;
     dragged=+e.target.closest('[data-layer]').dataset.layer;
@@ -4801,8 +5021,50 @@ const FilmPicker=(()=>{
       move(i,i+(key==='arrowup'?-1:1));desk.body('edit').querySelector('[data-layer="'+selected+'"] .grip')?.focus();
     }
   });
-  desk.init(render,act);
+  function snapshot(){
+    P.validate(p);
+    return {project:p,filename,dirty,reference,protect:!same(searchOrigin,p.layers),
+      selected,selectedTarget,editTab,optTab,tableMode,display,colours:Colour.pref,workspace:desk.snapshot(),
+      plots:PlotView.snapshot(),draft:$('command')?.value};
+  }
+  async function resume(data){
+    // Never carry numerical results across calculation engine revisions.
+    const models=[data.project,...(data.reference?[data.reference]:[])];
+    for(const model of models){
+      await O.films.preload(model);
+      P.validate(model);
+    }
+    p=data.project;reference=data.reference||null;
+    searchOrigin=data.protect?[]:p.layers;
+    result=null;mc=null;idx=-1;
+    filename=typeof data.filename==='string'?data.filename:'';
+    dirty=!!data.dirty;
+    selected=Number.isInteger(data.selected)?data.selected:0;
+    selectedTarget=Number.isInteger(data.selectedTarget)?data.selectedTarget:0;
+    editTab=['layers','materials','env'].includes(data.editTab)?data.editTab:'layers';
+    optTab=['targets','search','results'].includes(data.optTab)?data.optTab:'targets';
+    tableMode=data.tableMode==='angle'?'angle':'spectrum';
+    for(const key of Object.keys(display))if(typeof data.display?.[key]==='boolean')display[key]=data.display[key];
+    if(AngleMap.has(data.display?.mapType))display.mapType=data.display.mapType;
+    Colour.assign(data.colours);
+    PlotView.resume(data.plots);
+  }
+  const ticket=WebUpdate?.read();
+  let restored=false;
+  if(ticket){
+    try{await resume(ticket.state);restored=true;}
+    catch{/* Offer the untouched project for recovery rather than silently replacing it. */}
+  }
+  desk.init(render,act,restored?ticket.state.workspace:null);
   refresh('準備完了');
+  if(restored){
+    if($('command')&&typeof ticket.state.draft==='string')$('command').value=ticket.state.draft;
+    updateStatus(WebUpdate.finish(ticket));
+  }else if(ticket){
+    dialog('co-film の更新','<p>この版では設計を復元できませんでした。更新前の設計を JSON で保存してください。</p>',
+      ()=>download('co-film-recovery.json',{project:ticket.state.project}),'JSON を保存');
+  }
+  WebUpdate?.install({busy:()=>!!worker||!!imports||dragged!==null,snapshot});
 })().catch(e=>{$('notice').textContent=Locale.t(e.message);$('notice').hidden=false;console.error(e);});
 
 </script>
