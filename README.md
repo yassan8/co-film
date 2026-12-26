@@ -1,0 +1,21 @@
+# co-film
+
+[Web 版を開く](https://yassan8.github.io/co-film/?lang=ja) · [日本語マニュアル](https://yassan8.github.io/co-film/manual/ja/index.html) · [Open in English](https://yassan8.github.io/co-film/?lang=en) · [English manual](https://yassan8.github.io/co-film/manual/en/index.html)
+
+光学薄膜の設計・解析ツールです。膜材料と分光目標を指定して層構成と膜厚を探索し、入射角・偏光ごとの反射率、透過率、吸収率、製造誤差を仮定した歩留まりを比較できます。
+
+Design optical thin films from material choices and spectral targets. Compare reflectance, transmittance, absorptance and simulated yield across layer stacks, incidence angles and polarizations.
+
+## 最初の設計 / First design
+
+[4層の反射防止膜を調べる](https://yassan8.github.io/co-film/manual/ja/start.html) · [Explore a four-layer AR coating](https://yassan8.github.io/co-film/manual/en/start.html)
+
+計算は端末上で行います。設計を残すには JSON を保存してください。計算は等方膜と離散的な評価点を前提とします。成膜に使う前に、材料データと測定結果を照合してください。
+
+Calculations run on your device. Save a JSON file to keep the design. The model assumes isotropic films and checks discrete samples. Confirm the material data and compare predictions with measurements before fabrication.
+
+## 光学データ / Optical data
+
+[RefractiveIndex.INFO database](https://github.com/polyanskiy/refractiveindex.info-database/tree/aa6abb827d852dac62e30a3add14a4bf1b49c176) · [CC0 1.0 for database content](https://creativecommons.org/publicdomain/zero/1.0/) · [M. N. Polyanskiy (2024)](https://doi.org/10.1038/s41597-023-02898-2)
+
+[計算条件と出典](https://yassan8.github.io/co-film/manual/ja/model.html) · [Model and sources](https://yassan8.github.io/co-film/manual/en/model.html)
