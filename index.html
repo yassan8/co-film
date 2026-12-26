@@ -52,8 +52,16 @@ header button[aria-expanded=true],header button:hover:not(:disabled){background:
 #work{position:relative;display:flex;flex:1;min-height:0}
 #desk{position:relative;isolation:isolate;flex:1;min-width:0;overflow:hidden}
 #navOpen{display:grid;place-items:center;position:absolute;z-index:4;left:6px;top:6px;width:28px;height:28px;background:white;box-shadow:0 2px 7px #0f172a21;border-radius:5px;padding:0}
-#tree{width:214px;background:#f1f5fa;border-right:1px solid var(--rule);overflow:auto;padding-bottom:12px;z-index:5}
-#tree .heading{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 7px 5px 12px}
+#tree{position:absolute;inset:0 auto 0 0;width:clamp(212px,24%,260px);max-width:100%;background:#eef2f7;border-right:1px solid var(--line);overflow:auto;padding-bottom:12px;z-index:5;box-shadow:4px 0 14px #0f172a1a}
+@media(min-width:831px){#tree.pinned{position:static;flex:none;box-shadow:none}}
+#tree .heading{position:sticky;top:0;background:inherit;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:6px 10px 5px 12px;font-size:13px}
+#tree .heading b{margin-right:auto}
+#tree .heading button{flex:none;width:28px;height:28px;border-radius:7px;color:#475569;border:1px solid transparent}
+#navPin[aria-pressed=false] svg{transform:rotate(38deg)}
+#tree #navPin[aria-pressed=true]{background:#dbeafe;color:#185abc}
+#navPin[aria-pressed=true] svg{fill:currentColor}
+#tree .heading button:hover{background:#e2e8f0;border-color:#cbd5e1;color:#0f172a}
+#tree .heading button:focus-visible{outline-offset:1px}
 #tree h4{margin:14px 0 3px 12px;color:#50647b}
 #tree button.item{width:100%;text-align:left;background:none;border:0;display:flex;align-items:center;gap:7px;padding:5px 8px 5px 20px;overflow:hidden;border-radius:0}
 #tree button.item:hover,#tree button.item.active{background:#dce9f9;color:#163b7b}
@@ -176,7 +184,7 @@ dialog label.field{margin-bottom:8px}
   .tabs button:not(.right){padding-inline:6px}
 }
 @media(max-width:830px){
-  #desk{overflow:auto}#tree{position:absolute;top:0;left:0;bottom:0;box-shadow:0 4px 20px #15315424}
+  #desk{overflow:auto}
   header{padding:0 4px;flex-wrap:wrap}
   header button{padding-inline:6px}
   .wordmark,#state{display:none}
@@ -462,7 +470,7 @@ dialog:has(#filmSelector) .actions{position:sticky;bottom:-1px;background:white;
 <div id="history"></div><div class="grow"></div><button id="languageToggle" type="button" title="English" aria-label="English">EN</button><div class="wordmark" title="co-film 0.3　光学薄膜設計"><svg viewBox="0 0 26 22" aria-hidden="true"><path d="m2 6 11-4 11 4-11 4z" fill="#bcd6fb" stroke="currentColor"/><path d="m2 10 11 4 11-4M2 14l11 4 11-4" fill="none" stroke="currentColor" stroke-width="1.65"/></svg>co-film</div>
 </header>
 <div id="work">
-  <button id="navOpen" aria-expanded="false" aria-label="ナビゲーターを開く" title="ナビゲーターを開く"></button>
+  <button id="navOpen" aria-controls="tree" aria-expanded="false" aria-label="ナビゲーターを開く" title="ナビゲーターを開く"></button>
   <aside id="tree" hidden aria-label="作業領域のナビゲーター"></aside>
   <main id="desk" aria-label="作業領域"></main>
 </div>
@@ -1919,6 +1927,8 @@ const Locale=(()=>{
 co-film 0.3　光学薄膜設計|co-film 0.3 · Optical thin film design
 ナビゲーターを開く|Open navigator
 ナビゲーターを閉じる|Close navigator
+ナビゲーターをピン留め|Pin navigator
+ナビゲーターのピン留めを解除|Unpin navigator
 作業領域のナビゲーター|Workspace navigator
 作業領域|Workspace
 準備完了|Ready
@@ -2522,7 +2532,7 @@ const HelpEN={
  <li>Configure errors under Analysis → Tolerances. Compare yield simulates all candidates with those settings.</li></ol>
  <h3>Film catalog</h3><p>The Film catalog entry in a layer selector changes just that layer. Clicking a source in Materials changes every layer using that material. Check the deposition notes and select data covering your wavelength range. A k value of 0* assumes no absorption. Choose Absorptance A in Spectrum to see coating losses.</p>
  <h3>Inspect and edit</h3><p>Click the spectrum or angle plot to change the other plot. Set physical thickness d in nm or enter QWOT = 4nd/λ at normal incidence and the reference wavelength. Drag the first cell of a row to move a layer.</p>
- <p>Use Window → Tile windows to arrange open views. Double-click a title bar to maximize. Esc restores the window. Save designs as local JSON under File → Save design.</p>`,
+ <p>Open Workspace with the upper-left arrow and pin the navigator to reserve the left column. Collapse and reopen it with the arrow to keep the pin.</p><p>Use Window → Tile windows to arrange open views. Double-click a title bar to maximize. Esc restores the window. Save designs as local JSON under File → Save design.</p>`,
  physics:`<h3>Optical model</h3><p>Layers are passive, isotropic and plane parallel. S and P use the complex index N = n + ik and time dependence exp(−iωt). The incident medium is lossless. For a semi-infinite absorbing substrate, T is power entering the substrate and A is absorption in the coating.</p>
  <p>The local axis P = S × propagation direction. Relative phase is arg(P · S*). Unpolarized intensity is the mean of S and P. An optional uncoated rear surface uses incoherent multiple reflections in a thick transparent substrate. Film n and k use wavelength-dependent formulas and linear interpolation of tables. The intensity absorption coefficient is α = 4πk/λ. Directional data are treated as scalar indices. The model omits scattering and anisotropy.</p>
  <h3>Evaluation and ranking</h3><p>Each target weight is shared across its wavelengths, angles and polarization channels. Upper and lower bounds use one-sided errors. The search penalizes violations beyond tolerance. Passing solutions rank first by RMSE plus the layer penalty times the number of layers. Other solutions use the largest violation plus 0.02 × RMSE and the same layer penalty.</p>
@@ -2545,7 +2555,7 @@ const icon=(name,size)=>graphic('<path d="'+({
   data:'M2 4h16v12H2zM6 8l2 2-2 2m5 0h3',grip:'M7 4h.1 M7 10h.1 M7 16h.1 M13 4h.1 M13 10h.1 M13 16h.1',
   left:'M13 4l-6 6 6 6',right:'M7 4l6 6-6 6',layers:'m2 6 8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4',
   moveUp:'M10 17V3m-5 5 5-5 5 5',moveDown:'M10 3v14m-5-5 5 5 5-5',
-  cross:'M10 2v16M2 10h16'
+  pushpin:'M6 2.5h8l-1.2 2.3v4.1l2.9 3.5H4.3l2.9-3.5V4.8z M10 12.4v5.5',cross:'M10 2v16M2 10h16'
 })[name]+'"/>',size);
 
 function button(action,label,opts={}) {
@@ -2563,7 +2573,15 @@ const Desktop=(()=>{
   };
   const defaults=['edit','spectrum','opt','angle'], states=new Map();
   let active='',Z=1,auto=true,render,execute,menu='',stacked=false;
-  const desk=$('desk'), narrow=()=>innerWidth<=830;
+  const desk=$('desk'),tree=$('tree'),navOpen=$('navOpen'),narrow=()=>innerWidth<=830;
+  const navKey='co-film.workspace.navigator';
+  function navSetting(key,initial) {
+    try{return (localStorage.getItem(navKey+key)??String(initial))==='true';}catch{return initial;}
+  }
+  function saveNav(key,value) {
+    try{localStorage.setItem(navKey+key,String(value));}catch{/* Private browsing can disable storage. */}
+  }
+  let pinned=navSetting('Pinned',false);
   const state=k=>states.get(k);
   const visible=k=>Boolean(state(k)?.open&&!state(k)?.folded);
   const list=()=>[...states.keys()].filter(k=>state(k).open);
@@ -2616,7 +2634,7 @@ const Desktop=(()=>{
     const areaW=desk.clientWidth,areaH=desk.clientHeight;
     if (s.max) return {x:0,y:0,w:areaW,h:areaH};
     if (narrow()) return {x,y,w,h:s.folded?34:h};
-    const W=Math.min(areaW,Math.max(320,w)),H=s.folded?34:Math.min(areaH,Math.max(184,h));
+    const W=Math.min(areaW,Math.max(auto?0:Math.min(320,(areaW-36)/2),w)),H=s.folded?34:Math.min(areaH,Math.max(184,h));
     return {x:Math.max(0,Math.min(areaW-W,x)),y:Math.max(0,Math.min(areaH-H,y)),w:W,h:H};
   }
   function place(k) {
@@ -2639,6 +2657,7 @@ const Desktop=(()=>{
   }
   function layout() {
     const W=desk.clientWidth,H=desk.clientHeight,keys=list(),g=12;
+    $('navPin').title=Locale.t(pinned?'ナビゲーターのピン留めを解除':'ナビゲーターをピン留め');
     if (narrow()) {
       stacked=true;
       let y=8;
@@ -2658,13 +2677,20 @@ const Desktop=(()=>{
       for(const [i,k] of keys.entries()) {
         const row=Math.floor(i/cols),col=i%cols,n=Math.min(cols,keys.length-row*cols);
         const classic=keys.length===4&&defaults.every((a,i)=>keys[i]===a);
-        const w=(W-(n+1)*g)/n,firstW=classic?Math.max(Math.min(w,500),w*.94):w;
         const shift=classic&&H>=630?Math.min(H<686?4:10,Math.max(0,374-baseH)):0;
-        state(k).rect={x:Math.round(g+col*(firstW+g)),y:Math.round(g+row*(baseH+g+shift)),
-          w:Math.round(col?2*w-firstW:firstW),h:Math.round(baseH+(row?-shift:shift))};
+        state(k).tile={n,col,classic};
+        state(k).rect={y:Math.round(g+row*(baseH+g+shift)),h:Math.round(baseH+(row?-shift:shift))};
       }
     }
-    for (const k of keys) place(k);
+    for (const k of keys) {
+      const s=state(k);
+      // A floating analysis stops automatic retiling. Keep untouched columns aligned on every pin change.
+      if(s.tile){
+        const {n,col,classic}=s.tile,w=(W-(n+1)*g)/n,firstW=classic?Math.max(Math.min(w,500),w*.94):w;
+        s.rect.x=Math.round(g+col*(firstW+g));s.rect.w=Math.round(col?2*w-firstW:firstW);
+      }
+      place(k);
+    }
   }
   function toggleWin(k,op) {
     const s=state(k);
@@ -2686,6 +2712,7 @@ const Desktop=(()=>{
     if(!s)return;
     if(!s.open){
       const w=Math.min(desk.clientWidth-30,k==='settings'?530:k==='field'||k==='table'?900:760), h=Math.min(desk.clientHeight-32,520);
+      s.tile=null;
       s.rect={x:Math.round((desk.clientWidth-w)/2),y:Math.round((desk.clientHeight-h)/2),w,h};
       s.open=true;s.max=false;
       if (!narrow()) auto=false;
@@ -2704,6 +2731,7 @@ const Desktop=(()=>{
       s.max=false;s.folded=false;
       if(!auto){
         const off=12+(i++%7)*29;
+        s.tile=null;
         s.rect={x:off,y:off,w:Math.min(930,desk.clientWidth-190),h:Math.min(530,desk.clientHeight-185)};
       }
     }
@@ -2714,22 +2742,33 @@ const Desktop=(()=>{
     const s=state(k);
     if (narrow()||s.max||e.button!==0||e.target.closest('.controls')) return;
     const el=e.currentTarget,r=dimensions(k),x=e.clientX,y=e.clientY;
+    let moved=false;
     if(s.folded)r.h=s.rect.h;
     el.setPointerCapture(e.pointerId);e.preventDefault();
     el.onpointermove=event=>{
       const dx=event.clientX-x,dy=event.clientY-y;
       if(!dx&&!dy)return;
-      auto=false;
+      auto=false;moved=true;s.tile=null;
       s.rect=resize?{...r,w:Math.min(desk.clientWidth-r.x,r.w+dx),h:Math.min(desk.clientHeight-r.y,r.h+dy)}
         :{...r,x:r.x+dx,y:r.y+dy};
       place(k);
     };
-    el.onlostpointercapture=()=>{el.onpointermove=null;if(!s.folded)s.rect=dimensions(k);};
+    el.onlostpointercapture=()=>{el.onpointermove=null;if(moved&&!s.folded)s.rect=dimensions(k);};
   }
-  function showNav() {
-    const show=$('tree').hidden;
-    $('tree').hidden=!show;$('navOpen').hidden=show;$('navOpen').setAttribute('aria-expanded',String(show));
-    layout();
+  function syncNav(open) {
+    tree.hidden=!open;navOpen.hidden=open;
+    tree.classList.toggle('pinned',pinned);
+    navOpen.setAttribute('aria-expanded',String(open));
+    $('navPin').setAttribute('aria-pressed',String(pinned));
+  }
+  function showNav(open=tree.hidden,focusControl=false) {
+    if(open===!tree.hidden)return;
+    syncNav(open);saveNav('Collapsed',!open);layout();
+    if(focusControl)(open?$('navPin'):navOpen).focus({preventScroll:true});
+  }
+  function togglePin() {
+    pinned=!pinned;saveNav('Pinned',pinned);
+    syncNav(true);layout();
   }
   function init(draw,run) {
     render=draw;execute=run;
@@ -2739,10 +2778,13 @@ const Desktop=(()=>{
       if(menu!==''&&menu!==b.dataset.menu&&Array.isArray(menuItems()[+b.dataset.menu][1]))toggleMenu(b.dataset.menu);
     });
     $('history').innerHTML=iconButton('undo','undo','元に戻す（Ctrl+Z）')+iconButton('redo','redo','やり直す（Ctrl+Y）');
-    $('navOpen').innerHTML=icon('open',18);$('navOpen').onclick=showNav;
-    $('tree').innerHTML='<div class="heading"><b>作業領域</b>'+iconButton('nav','back','ナビゲーターを閉じる')+'</div>'+
+    navOpen.innerHTML=icon('open',18);navOpen.onclick=e=>showNav(true,e.detail===0);
+    tree.innerHTML='<div class="heading"><b>作業領域</b>'+
+      button('navPin',icon('pushpin',16),{id:'navPin',class:'icon flat',title:'ナビゲーターをピン留め'})+
+      iconButton('nav','back','ナビゲーターを閉じる')+'</div>'+
       [['設計',['edit','opt','check']],['解析',['spectrum','angle','map','polarization','field','tolerance','measure','table']],['操作',['console','settings']]].map(([t,ks])=>
       '<h4>'+t+'</h4>'+ks.map(k=>button('show:'+k,icon(descriptions[k][1])+'<span>'+descriptions[k][0]+'</span>',{class:'item'})).join('')).join('');
+    syncNav(!navSetting('Collapsed',true));
     for(const [k,[title]] of Object.entries(descriptions)) {
       const el=document.createElement('section');
       el.className='window';el.id='w-'+k;el.hidden=true;el.setAttribute('aria-label',title);
@@ -2758,22 +2800,26 @@ const Desktop=(()=>{
       bar.onpointerdown=e=>drag(e,k,false);handle.onpointerdown=e=>drag(e,k,true);
       handle.onkeydown=e=>{
         if(e.key.startsWith('Arrow')){
-          auto=false;const r=state(k).rect;
+          auto=false;state(k).tile=null;const r=state(k).rect;
           r.w+=(e.key==='ArrowRight'?10:e.key==='ArrowLeft'?-10:0);
           r.h+=(e.key==='ArrowDown'?10:e.key==='ArrowUp'?-10:0);place(k);e.preventDefault();
         }
       };
       bar.querySelectorAll('[data-win]').forEach(b=>b.onclick=()=>toggleWin(k,b.dataset.win));
     }
-    document.addEventListener('pointerdown',e=>{if(!e.target.closest('nav')) hideMenu();});
+    document.addEventListener('pointerdown',e=>{
+      if(!e.target.closest('nav'))hideMenu();
+      if(!pinned&&!tree.hidden&&!tree.contains(e.target)&&!$('dialog').open)showNav(false);
+    });
     document.addEventListener('click',e=>{
       const b=e.target.closest('button');
       if(!b||b.disabled)return;
       if(b.hasAttribute('data-menu')) return toggleMenu(b.dataset.menu);
       if(!b.hasAttribute('data-act'))return;
       const act=b.dataset.act;hideMenu();
-      if(b.closest('#tree')&&narrow()&&act!=='nav') showNav();
-      if(act==='nav')showNav();
+      if(!pinned&&tree.contains(b)&&act.startsWith('show:'))showNav(false);
+      if(act==='nav')showNav(tree.hidden,e.detail===0);
+      else if(act==='navPin')togglePin();
       else if(['tile','cascade','reset'].includes(act))arrange(act);
       else if(act.startsWith('show:'))open(act.split(':')[1]);
       else execute(act,b);
@@ -2781,8 +2827,8 @@ const Desktop=(()=>{
     document.addEventListener('keydown',e=>{
       if(e.key==='Escape'&&!$('dialog').open) {
         if(menu!=='')hideMenu();
+        else if(!pinned&&!tree.hidden)showNav(false,true);
         else if(state(active)?.max)toggleWin(active,'max');
-        else if(!$('tree').hidden)showNav();
       }
       if(menu!==''&&['ArrowDown','ArrowUp'].includes(e.key)) {
         const a=[...document.querySelectorAll('.menu button:enabled')],i=a.indexOf(document.activeElement);
@@ -4139,7 +4185,7 @@ const FilmPicker=(()=>{
   }
 
   const help={
-    guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>層を追加・編集した後の「自動設計」では、層順を保つ、同じ層数で材料も探す、層数から探し直す、の3つから選べます。「膜厚調整」は現在の層順と固定膜厚を保ちます。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
+    guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>層を追加・編集した後の「自動設計」では、層順を保つ、同じ層数で材料も探す、層数から探し直す、の3つから選べます。「膜厚調整」は現在の層順と固定膜厚を保ちます。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>左上の矢印で「作業領域」を開き、ピンを押すと左に固定できます。矢印で一時的に隠し、もう一度開くと固定した状態に戻ります。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
     physics:['計算条件と制限','<h3>光学モデル</h3><p>受動・等方・平行平面の膜を対象に、複素屈折率 N = n + ik、時間因子 exp(−iωt) で S/P 別の電場とパワーを計算します。屈折率を指定する入射側は無吸収です。k を含む半無限基板の T は基板に流入するパワーで、A は膜内の吸収です。</p><p>局所軸は P = S × 伝搬方向。膜の n, k は波長ごとに分散式または表の線形補間で求めます。α = 4πk/λ は材料の強度吸収係数です。文献の結晶軸を指定した値も等方膜の値として扱います。位相差は arg(P · S*)。無偏光の強度は S/P の算術平均です。厚い透明基板の裏面は非干渉の多重反射です。散乱、異方性、裏面コートを含みません。</p><h3>評価と順位</h3><p>各仕様の重みを波長・角度・偏光に等分します。上限・下限では一方的な超過を偏差とします。探索時は許容差を超えた偏差に加点します。順位は全点適合の案を先とし、適合案は RMSE、未達案は最大超過量 ＋ 0.02 × RMSE に、それぞれ層ペナルティ × 層数を加えた値が小さい順です。</p><p>材料列と膜厚は遺伝的探索、減衰最小二乗法、座標探索を組み合わせます。「KKT-SQP で仕上げる」が有効な場合、随伴法で全層の感度を求め、膜厚の上下限と分光仕様を考慮して追加調整します。0.1 nm に丸めて検証し、順位が改善した案だけを採用します。探索中は各帯域最大 40 分割と入力点、最終検証は設定分割数と入力点・分散節点で再計算します。離散点間の性能や大域最適性は保証しません。相対コストは各膜厚 × 材料係数の合計です。</p>'],
     agent:['AI から使う','<p>［ファイル → 設計を保存］で現在の設計を JSON に保存します。［ヘルプ］から Windows CLI (x64) または Mac CLI（試用版）を入手できます。既存の層を保つ場合は <code>refine</code> を使います。材料の文献 ID や単位、固定層を維持したまま、必要な変更だけを AI に依頼してください。</p><p>作成した JSON を［開く］から読み込み、［表示 → システムコンソール］で <code>inspect</code> と <code>analyze</code> を1つずつ実行します。使用材料、入射角、偏光、吸収、判定点を確認してください。</p><p>計算は端末内で完結します。学習済みモデルの組み込みや外部 API への自動送信はありません。</p>'],
     about:['co-film 0.3','<p>光学薄膜の設計・解析　オフライン試作版</p><p>膜材データは RefractiveIndex.INFO v2026-05-24（CC0）。成膜条件によって n, k は変わります。実成膜は未検証です。</p>']
