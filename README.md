@@ -6,6 +6,10 @@
 
 Design optical thin films from material choices and spectral targets. Compare reflectance, transmittance, absorptance and simulated yield across layer stacks, incidence angles and polarizations.
 
+## [Windows CLI (x64)](https://github.com/yassan8/co-film/releases/latest)
+
+[導入と使用例](https://yassan8.github.io/co-film/manual/ja/cli.html) · [Setup and examples](https://yassan8.github.io/co-film/manual/en/cli.html)
+
 ## 最初の設計 / First design
 
 [4層の反射防止膜を調べる](https://yassan8.github.io/co-film/manual/ja/start.html) · [Explore a four-layer AR coating](https://yassan8.github.io/co-film/manual/en/start.html)

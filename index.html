@@ -2477,7 +2477,7 @@ const HelpEN={
  <p>The local axis P = S × propagation direction. Relative phase is arg(P · S*). Unpolarized intensity is the mean of S and P. An optional uncoated rear surface uses incoherent multiple reflections in a thick transparent substrate. Film n and k use wavelength-dependent formulas and linear interpolation of tables. The intensity absorption coefficient is α = 4πk/λ. Directional data are treated as scalar indices. The model omits scattering and anisotropy.</p>
  <h3>Evaluation and ranking</h3><p>Each target weight is shared across its wavelengths, angles and polarization channels. Upper and lower bounds use one-sided errors. The search penalizes violations beyond tolerance. Passing solutions rank first by RMSE plus the layer penalty times the number of layers. Other solutions use the largest violation plus 0.02 × RMSE and the same layer penalty.</p>
  <p>The search uses genetic optimization, damped least squares and coordinate searches. Finish with KKT-SQP uses adjoint sensitivities to account for spectral targets and thickness bounds. After rounding to 0.1 nm, only improvements on the validation grid are retained. Early evaluations use up to 40 intervals per band plus user samples. Validation uses the requested intervals, input samples and dispersion knots. Performance between samples and global optimality are unverified. Relative cost is the sum of thickness times material rate.</p>`,
- agent:`<p>Save the current design as JSON using File → Save design. Ask your assistant to keep source IDs, units and locked layers unchanged while editing the requested settings.</p>
+ agent:`<p>Save the current design as JSON using File → Save design. Get the CLI from Help → Windows CLI (x64). Use <code>refine</code> to preserve the current stack. Ask your assistant to keep source IDs, units and locked layers unchanged while editing the requested settings.</p>
  <p>Open the updated JSON and choose View → System console. Run <code>inspect</code> and <code>analyze</code> separately. Check materials, angles, polarization, absorption and verification points.</p>
  <p>Calculations run locally. There is no built-in trained model or automatic upload to an external API.</p>`,
  about:`<p>Offline prototype for optical thin film design and analysis.</p><p>Film data from RefractiveIndex.INFO v2026-05-24 (CC0). Verify source conditions against your own process. Manufacturing results have not been validated.</p>`
@@ -2527,7 +2527,7 @@ const Desktop=(()=>{
       ['ウィンドウ',[['tile','自動整列'],['cascade','重ねて表示'],['reset','標準配置に戻す'],null,...list().map(k=>['show:'+k,descriptions[k][0],state(k).folded?'折りたたみ':k===active?'選択中':''])]],
       ['最適化','optimize'],
       ['解析',[...['spectrum','angle','map','polarization','field','table','check','tolerance','measure'].map(k=>['show:'+k,descriptions[k][0]])]],
-      ['設定','settings'],['ヘルプ',[['manual:ja','Manual（日本語）','↗'],['manual:en','Manual (ENG)','↗'],null,['guide','操作ガイド'],['physics','計算条件と制限'],['agent','AI から使う'],['about','co-film について']]]
+      ['設定','settings'],['ヘルプ',[['manual:ja','Manual（日本語）','↗'],['manual:en','Manual (ENG)','↗'],['manual:cli','Windows CLI (x64)','↗'],null,['guide','操作ガイド'],['physics','計算条件と制限'],['agent','AI から使う'],['about','co-film について']]]
     ];
   }
   function hideMenu() {
@@ -4091,7 +4091,7 @@ const FilmPicker=(()=>{
   const help={
     guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>層を追加・編集した後の「自動設計」では、層順を保つ、同じ層数で材料も探す、層数から探し直す、の3つから選べます。「膜厚調整」は現在の層順と固定膜厚を保ちます。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
     physics:['計算条件と制限','<h3>光学モデル</h3><p>受動・等方・平行平面の膜を対象に、複素屈折率 N = n + ik、時間因子 exp(−iωt) で S/P 別の電場とパワーを計算します。屈折率を指定する入射側は無吸収です。k を含む半無限基板の T は基板に流入するパワーで、A は膜内の吸収です。</p><p>局所軸は P = S × 伝搬方向。膜の n, k は波長ごとに分散式または表の線形補間で求めます。α = 4πk/λ は材料の強度吸収係数です。文献の結晶軸を指定した値も等方膜の値として扱います。位相差は arg(P · S*)。無偏光の強度は S/P の算術平均です。厚い透明基板の裏面は非干渉の多重反射です。散乱、異方性、裏面コートを含みません。</p><h3>評価と順位</h3><p>各仕様の重みを波長・角度・偏光に等分します。上限・下限では一方的な超過を偏差とします。探索時は許容差を超えた偏差に加点します。順位は全点適合の案を先とし、適合案は RMSE、未達案は最大超過量 ＋ 0.02 × RMSE に、それぞれ層ペナルティ × 層数を加えた値が小さい順です。</p><p>材料列と膜厚は遺伝的探索、減衰最小二乗法、座標探索を組み合わせます。「KKT-SQP で仕上げる」が有効な場合、随伴法で全層の感度を求め、膜厚の上下限と分光仕様を考慮して追加調整します。0.1 nm に丸めて検証し、順位が改善した案だけを採用します。探索中は各帯域最大 40 分割と入力点、最終検証は設定分割数と入力点・分散節点で再計算します。離散点間の性能や大域最適性は保証しません。相対コストは各膜厚 × 材料係数の合計です。</p>'],
-    agent:['AI から使う','<p>［ファイル → 設計を保存］で現在の設計を JSON に保存します。材料の文献 ID や単位、固定層を維持したまま、必要な変更だけを AI に依頼してください。</p><p>作成した JSON を［開く］から読み込み、［表示 → システムコンソール］で <code>inspect</code> と <code>analyze</code> を1つずつ実行します。使用材料、入射角、偏光、吸収、判定点を確認してください。</p><p>計算は端末内で完結します。学習済みモデルの組み込みや外部 API への自動送信はありません。</p>'],
+    agent:['AI から使う','<p>［ファイル → 設計を保存］で現在の設計を JSON に保存します。［ヘルプ → Windows CLI (x64)］から CLI を入手できます。既存の層を保つ場合は <code>refine</code> を使います。材料の文献 ID や単位、固定層を維持したまま、必要な変更だけを AI に依頼してください。</p><p>作成した JSON を［開く］から読み込み、［表示 → システムコンソール］で <code>inspect</code> と <code>analyze</code> を1つずつ実行します。使用材料、入射角、偏光、吸収、判定点を確認してください。</p><p>計算は端末内で完結します。学習済みモデルの組み込みや外部 API への自動送信はありません。</p>'],
     about:['co-film 0.3','<p>光学薄膜の設計・解析　オフライン試作版</p><p>膜材データは RefractiveIndex.INFO v2026-05-24（CC0）。成膜条件によって n, k は変わります。実成膜は未検証です。</p>']
   };
   function sectionGuide(){
@@ -4112,7 +4112,7 @@ const FilmPicker=(()=>{
     }
     switch(cmd) {
       case 'manual':{
-        const path='manual/'+(arg==='en'?'en':'ja')+'/index.html';
+        const path=arg==='cli'?'manual/'+Locale.lang+'/cli.html':'manual/'+(arg==='en'?'en':'ja')+'/index.html';
         window.open(new URL(path,location.href).href,'_blank','noopener,noreferrer');
         break;
       }
