@@ -2,11 +2,93 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="cofilm-build" content="30dc554d320b8a9af531cadb0561617b3045bda24cd314ab191885292e3ff870">
+<meta name="cofilm-build" content="a70f411e05b6ab938fe5f669002045bd7be6e05d9b465495abf33121366e3d88">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://www.googletagmanager.com/gtag/; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob: https://*.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>co-film</title>
+<script>
+// Injected only into the Pages application. Never use project data or the live URL as analytics parameters.
+const FilmUsage=(()=>{
+  'use strict';
+  const id='G-BF2BD4HBZD',disabled='ga-disable-'+id;
+  const key='cofilm.analytics.disabled',param='cofilm_analytics';
+  const canonical='https://yassan8.github.io/co-film/';
+  const url=new URL(location.href);
+  const workspace=url.origin==='https://yassan8.github.io'&&['/co-film/','/co-film/index.html'].includes(url.pathname)&&
+    window.self===window.top&&![...url.searchParams.keys()].some(k=>/^(?:cofilm|coopt)_.*_window$/.test(k));
+  if(!workspace){window[disabled]=true;return null;}
+  const blocked=navigator.webdriver||/\bCodex\b/i.test(navigator.userAgent)||navigator.globalPrivacyControl===true||
+    navigator.doNotTrack==='1'||window.doNotTrack==='1';
+  const exclude=url.searchParams.getAll(param).includes('off');
+  let available=true,excluded=exclude;
+  try{
+    if(exclude)localStorage.setItem(key,'1');
+    excluded=excluded||localStorage.getItem(key)==='1';
+    if(exclude){
+      url.searchParams.delete(param);
+      history.replaceState(history.state,'',url);
+    }
+  }catch{available=false;}
+  function disable(){window[disabled]=true;}
+  function refresh(){
+    const view=document.getElementById('usagePreferences');
+    if(view)panel(view,document.documentElement.lang);
+  }
+  window.addEventListener('storage',e=>{
+    if(e.key!==key)return;
+    excluded=e.newValue==='1';
+    if(excluded)disable();
+    refresh();
+  });
+  if(!available||blocked||excluded||window[disabled])disable();
+  else {
+    window.dataLayer=window.dataLayer||[];
+    window.gtag=function(){window.dataLayer.push(arguments);};
+    const parameters={
+      cofilm_platform:'web',page_title:'co-film Web',page_location:canonical,page_referrer:'',
+      cookie_prefix:'cofilm',cookie_path:'/co-film/',cookie_flags:'SameSite=Lax;Secure',
+      allow_google_signals:false,allow_ad_personalization_signals:false
+    };
+    // The library may generate its first page_view before config takes effect.
+    // Set the canonical fields before js as well, including for the first hit.
+    window.gtag('set',parameters);
+    window.gtag('js',new Date());
+    window.gtag('config',id,parameters);
+    window.gtag('event','web_start',{cofilm_platform:'web'});
+    const tag=document.createElement('script');
+    tag.async=true;tag.referrerPolicy='no-referrer';
+    tag.src='https://www.googletagmanager.com/gtag/js?id='+id;
+    document.head.append(tag);
+  }
+  function panel(el,language){
+    const t=(ja,en)=>language==='en'?en:ja;
+    const label=!available?t('ブラウザーに設定を保存できないため、計測を停止しています。','Measurement is off because browser storage is unavailable.'):
+      blocked?t('このブラウザーでは計測を停止しています。','Measurement is disabled in this browser.'):
+      excluded?t('このブラウザーを計測から除外しています。','This browser is excluded from measurement.'):
+      window[disabled]?t('次回の起動から計測します。','Measurement will resume the next time you open co-film.'):
+      t('このブラウザーは計測対象です。','Measurement is enabled for this browser.');
+    el.innerHTML='<h3>'+t('Web 版の利用状況','Web usage')+'</h3><p>'+
+      t('Google アナリティクスの Cookie を使い、ページ表示と起動を計測します。設計名、膜構成、測定値、ファイル名は計測に使いません。',
+        'The web app uses Google Analytics cookies for page views and launches. Design names, layer stacks, measurements and filenames are excluded.')+
+      '</p><p role="status">'+label+'</p>';
+    if(blocked||!available)return;
+    const button=document.createElement('button');button.type='button';button.id='usageToggle';
+    button.textContent=excluded?t('次回から計測を再開','Resume on next launch'):t('このブラウザーを除外','Exclude this browser');
+    button.onclick=()=>{
+      try{
+        if(excluded)localStorage.removeItem(key);else localStorage.setItem(key,'1');
+        excluded=!excluded;
+      }catch{available=false;}
+      if(excluded||!available)disable();
+      panel(el,language);el.querySelector('button')?.focus();
+    };
+    el.append(button);
+  }
+  return {panel};
+})();
+</script>
 <meta name="description" content="光学薄膜の設計・解析。材料の分散と吸収、偏光、入射角、膜厚公差を比較できます。Optical thin film design and analysis in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%23174d8a' stroke-width='2' stroke-linejoin='round'%3E%3Cpath fill='%23c3dcf5' d='M3 13 20 5l17 8-17 8z'/%3E%3Cpath fill='none' d='m3 20 17 8 17-8M3 27l17 8 17-8'/%3E%3C/g%3E%3C/svg%3E">
 <style>:root{--ink:#1f2937;--text:#334155;--muted:#64748b;--accent:#2458a6;--line:#dbe1ea;--rule:#c9d3df;--light:#f8fafc;--select:#eff6ff;--danger:#a33424;--good:#156244;--gap:12px}
@@ -2620,7 +2702,7 @@ const HelpEN={
  agent:`<p>Save the current design as JSON using File → Save design. Get the Windows CLI (x64) or Mac CLI (Preview) from Help. Use <code>refine</code> to preserve the current stack. Ask your assistant to keep source IDs, units and locked layers unchanged while editing the requested settings.</p>
  <p>Open the updated JSON and choose View → System console. Run <code>inspect</code> and <code>analyze</code> separately. Check materials, angles, polarization, absorption and verification points.</p>
  <p>Calculations run locally. There is no built-in trained model or automatic upload to an external API.</p>`,
- about:`<p>Offline prototype for optical thin film design and analysis.</p><p>Film data from RefractiveIndex.INFO v2026-05-24 (CC0). Verify source conditions against your own process. Manufacturing results have not been validated.</p>`
+ about:`<p>Optical thin film design and analysis.</p><p>Film data from RefractiveIndex.INFO v2026-05-24 (CC0). Verify source conditions against your own process. Manufacturing results have not been validated.</p>`
 };
 
 // Only the Pages build has a build id and permits same-origin version checks.
@@ -4829,7 +4911,7 @@ const FilmPicker=(()=>{
     guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>層を追加・編集した後の「自動設計」では、層順を保つ、同じ層数で材料も探す、層数から探し直す、の3つから選べます。「膜厚調整」は現在の層順と固定膜厚を保ちます。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。ホイールは縦軸だけを拡大・縮小します。ドラッグで範囲を拡大し、Alt＋ドラッグで縮小、Shift＋ドラッグで移動できます。［軸範囲…］で数値を指定し、［全体］またはダブルクリックで戻します。</p><p>物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>左上の矢印で「作業領域」を開き、ピンを押すと左に固定できます。矢印で一時的に隠し、もう一度開くと固定した状態に戻ります。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
     physics:['計算条件と制限','<h3>光学モデル</h3><p>受動・等方・平行平面の膜を対象に、複素屈折率 N = n + ik、時間因子 exp(−iωt) で S/P 別の電場とパワーを計算します。屈折率を指定する入射側は無吸収です。k を含む半無限基板の T は基板に流入するパワーで、A は膜内の吸収です。</p><p>局所軸は P = S × 伝搬方向。膜の n, k は波長ごとに分散式または表の線形補間で求めます。α = 4πk/λ は材料の強度吸収係数です。文献の結晶軸を指定した値も等方膜の値として扱います。位相差は arg(P · S*)。無偏光の強度は S/P の算術平均です。厚い透明基板の裏面は非干渉の多重反射です。散乱、異方性、裏面コートを含みません。</p><h3>評価と順位</h3><p>各仕様の重みを波長・角度・偏光に等分します。上限・下限では一方的な超過を偏差とします。探索時は許容差を超えた偏差に加点します。順位は全点適合の案を先とし、適合案は RMSE、未達案は最大超過量 ＋ 0.02 × RMSE に、それぞれ層ペナルティ × 層数を加えた値が小さい順です。</p><p>材料列と膜厚は遺伝的探索、減衰最小二乗法、座標探索を組み合わせます。「KKT-SQP で仕上げる」が有効な場合、随伴法で全層の感度を求め、膜厚の上下限と分光仕様を考慮して追加調整します。0.1 nm に丸めて検証し、順位が改善した案だけを採用します。探索中は各帯域最大 40 分割と入力点、最終検証は設定分割数と入力点・分散節点で再計算します。離散点間の性能や大域最適性は保証しません。相対コストは各膜厚 × 材料係数の合計です。</p>'],
     agent:['AI から使う','<p>［ファイル → 設計を保存］で現在の設計を JSON に保存します。［ヘルプ］から Windows CLI (x64) または Mac CLI（試用版）を入手できます。既存の層を保つ場合は <code>refine</code> を使います。材料の文献 ID や単位、固定層を維持したまま、必要な変更だけを AI に依頼してください。</p><p>作成した JSON を［開く］から読み込み、［表示 → システムコンソール］で <code>inspect</code> と <code>analyze</code> を1つずつ実行します。使用材料、入射角、偏光、吸収、判定点を確認してください。</p><p>計算は端末内で完結します。学習済みモデルの組み込みや外部 API への自動送信はありません。</p>'],
-    about:['co-film 0.3','<p>光学薄膜の設計・解析　オフライン試作版</p><p>膜材データは RefractiveIndex.INFO v2026-05-24（CC0）。成膜条件によって n, k は変わります。実成膜は未検証です。</p>']
+    about:['co-film 0.3','<p>光学薄膜の設計・解析</p><p>膜材データは RefractiveIndex.INFO v2026-05-24（CC0）。成膜条件によって n, k は変わります。実成膜は未検証です。</p>']
   };
   function sectionGuide(){
     const en=Locale.lang==='en',n=p.layers.length;
@@ -4845,7 +4927,11 @@ const FilmPicker=(()=>{
     if(cmd==='section')return dialog('膜の断面と成膜順',sectionGuide(),null,'',670);
     if(Object.hasOwn(help,cmd)){
       const figure=cmd==='guide'?sectionGuide():cmd==='physics'?'<figure class="docFigure">'+Diagrams.angle(Locale.lang)+'</figure>':'';
-      return dialog(help[cmd][0],'<div class="help">'+figure+(Locale.lang==='en'?HelpEN[cmd]:help[cmd][1])+'</div>',null,'',figure?670:550);
+      const usage=cmd==='about'&&typeof FilmUsage!=='undefined'&&FilmUsage;
+      dialog(help[cmd][0],'<div class="help">'+figure+(Locale.lang==='en'?HelpEN[cmd]:help[cmd][1])+
+        (usage?'<section id="usagePreferences"></section>':'')+'</div>',null,'',figure?670:550);
+      if(usage)usage.panel($('usagePreferences'),Locale.lang);
+      return;
     }
     switch(cmd) {
       case 'checkUpdate':return WebUpdate?.check();

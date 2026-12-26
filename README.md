@@ -26,6 +26,12 @@ Startup and Metal execution have not been tested on a Mac. This preview has no c
 
 Calculations run on your device. Save a JSON file to keep the design. The model assumes isotropic films and checks discrete samples. Confirm the material data and compare predictions with measurements before fabrication.
 
+## Web 版の利用状況 / Web analytics
+
+公開 Web 版は Google アナリティクスを使用します。[計測を除外して開く](https://yassan8.github.io/co-film/?cofilm_analytics=off&lang=ja) · [計測項目と設定](https://yassan8.github.io/co-film/manual/ja/files.html#analytics)
+
+The public app uses Google Analytics. [Open with analytics disabled](https://yassan8.github.io/co-film/?cofilm_analytics=off&lang=en) · [Usage and settings](https://yassan8.github.io/co-film/manual/en/files.html#analytics)
+
 ## 光学データ / Optical data
 
 [RefractiveIndex.INFO database](https://github.com/polyanskiy/refractiveindex.info-database/tree/aa6abb827d852dac62e30a3add14a4bf1b49c176) · [CC0 1.0 for database content](https://creativecommons.org/publicdomain/zero/1.0/) · [M. N. Polyanskiy (2024)](https://doi.org/10.1038/s41597-023-02898-2)
