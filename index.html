@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="cofilm-build" content="3962a517e6d6fc2a3f618afe8dcbdc2abd22320c14c7d69467f156d99ae3df6e">
+<meta name="cofilm-build" content="30dc554d320b8a9af531cadb0561617b3045bda24cd314ab191885292e3ff870">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
@@ -4127,7 +4127,6 @@ const FilmPicker=(()=>{
     $('score').innerHTML=summary?'RMSE　<b>'+fmt(summary.rmse,4)+'</b> pt　'+statusText(summary):'評価不可';
     $('score').title=summary?summary.points+' 点で判定':summaryError;
     Locale.paint($('score'));
-    document.title=(dirty?'* ':'')+designName(p)+' — co-film';
     for(const [key,arr] of [['undo',undos],['redo',redos]]) $('history').querySelector('[data-act="'+key+'"]').disabled=!arr.length;
   }
   function message(t) {
