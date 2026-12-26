@@ -156,6 +156,14 @@ dialog .actions{border-top:1px solid var(--line);margin:12px -14px -14px;padding
 dialog .actions button{min-width:72px;height:28px}
 dialog .error{color:var(--danger);margin-top:6px}
 dialog label.field{margin-bottom:8px}
+.designScope{min-width:0;border:0;margin:0;padding:0}
+.designScope legend{font-weight:600;padding:0 0 6px}
+.designScope label{display:flex;gap:9px;align-items:flex-start;padding:10px 8px;cursor:pointer;border-top:1px solid var(--line)}
+.designScope label:has(:checked){background:#edf4ff}
+.designScope label:has(:disabled){cursor:default;color:var(--muted)}
+.designScope input[type=radio]{flex:none;min-height:0;width:14px;height:14px;margin:2px 0;accent-color:#285bb0}
+.designScope label span span{display:block;margin-top:3px;line-height:1.55;color:var(--muted)}
+.scopeWarning{color:var(--danger);margin:6px 8px}
 .empty{padding:14px;color:var(--muted);line-height:1.7}
 .console{background:#fff;color:#30425e;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-family:Consolas,monospace;margin:0;padding:10px;overflow:auto;flex:1;min-height:100px}
 @container (max-width:480px){
@@ -1191,7 +1199,14 @@ const Project = (O => {
       return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';
     }).join(',')).join('\r\n');
   }
-  function csv(p,kind) {
+  function csv(p,kind,items) {
+    if(kind==='results') {
+      check(Array.isArray(items)&&items.length,'候補がありません。自動設計を実行してください。');
+      return asCSV([['rank','layers','rmse_pt','peak_pt','margin_pt','thickness_nm','relative_cost','pass','yield_pct','trials','ci_low_pct','ci_high_pct','worst_nm','worst_deg','worst_pol','sqp_adopted','recipe_incident_first'],
+        ...items.map((r,i)=>[i+1,r.layers.length,r.rmse,r.peak,-r.excess,r.thickness,r.cost,+r.pass,
+          r.tolerance?.yield,r.tolerance?.runs,r.tolerance?.ci95[0],r.tolerance?.ci95[1],r.worst.w,r.worst.a,r.worst.pol,r.sqp?+r.sqp.adopted:null,
+          r.layers.map(l=>p.materials[l.m].name+' '+Number(l.d.toFixed(8))).join(' / ')])]);
+    }
     if (kind==='layers') {
       const [n,k]=O.nk(p.substrate,p.probe.w);
       return asCSV([['incident_order','material','d_nm','n','k','at_nm','locked','relative_cost','deposition_order','substrate','n_substrate','k_substrate','n_incident','rii_id','rii_revision','k_assumed_zero'],
@@ -2172,8 +2187,16 @@ co-opt 膜構成を読込　目標仕様は仮設定|Imported co-opt stack with 
 設計ファイルの形式に対応していません。|Unsupported design format.
 計算を停止しました|Calculation stopped
 計算中です。完了を待つか、停止してください。|A calculation is running. Wait for it to finish or choose Stop.
-自動設計では固定層を含む膜構成全体を作り直します。固定膜厚を保つには「膜厚調整」を使用してください。|Auto design replaces all layers, including locked layers. Choose Refine to preserve locked thicknesses.
-全層を再設計|Redesign all layers
+自動設計の対象|What should Auto design change?
+すべての層が固定されています。調整する層の固定を解除してください。|All layers are locked. Unlock a thickness to refine it.
+材料と層順を保ち、固定していない膜厚だけを調整します。|Adjust only unlocked thicknesses. Keep every material and its position.
+材料を探索できるのは64層までです。|Material search supports up to 64 layers.
+探索条件で使用材料を選んでください。2層以上には2種類以上必要です。|Select materials under Search. Multiple layers require at least two materials.
+層数を変えずに、使用材料から新しい並びと膜厚を探索します。|Search the enabled materials for a new sequence and thicknesses at the current layer count.
+探索条件に従って層数から選び直します。追加した層がなくなる場合があります。|Search the configured range. The result may omit layers you added.
+探索条件で使用材料と最小層数を確認してください。|Check the enabled materials and minimum layer count under Search.
+材料も再設計すると、固定した層も置き換わります。|Redesigning materials also replaces locked layers.
+実行する操作を選んでください。|Select an operation.
 比較する候補がありません。|No candidates to compare.
 計算を開始しました|Calculation started
 計算エラー|Calculation error
@@ -2444,7 +2467,7 @@ const HelpEN={
  guide:`<h3>Design a coating</h3><ol>
  <li>Check Materials and Media &amp; substrate in the coating editor. The Substrate column displays n and k at the reference wavelength. Click its name to open the catalog, n or k to edit the medium, or Section to compare layer numbers with deposition order.</li>
  <li>In Optimization → Targets, choose bands, angles, polarization, target values and tolerances. Add a row for each condition. S and P separately must both pass.</li>
- <li>Set thickness and layer limits under Search. Auto design searches material order and thickness. Refine keeps the stack order and any locked thicknesses.</li>
+ <li>After editing, Auto design lets you keep the stack, redesign materials at the same layer count, or search a range of counts. Refine keeps the order and locked thicknesses.</li>
  <li>Select a candidate to update every view. Pin stack keeps a reference curve while you examine another candidate.</li>
  <li>Configure errors under Analysis → Tolerances. Compare yield simulates all candidates with those settings.</li></ol>
  <h3>Film catalog</h3><p>The Film catalog entry in a layer selector changes just that layer. Clicking a source in Materials changes every layer using that material. Check the deposition notes and select data covering your wavelength range. A k value of 0* assumes no absorption. Choose Absorptance A in Spectrum to see coating losses.</p>
@@ -3350,6 +3373,9 @@ const FilmPicker=(()=>{
   const example=JSON.parse($('example').textContent);
   await Promise.all([O.films.preload(example.project),O.films.load('main/Ag/Johnson')]);
   let p=example.project,result=example.results,mc=null,reference=null,summary=null,summaryError='';
+  // Only example and unrestricted search stacks can be replaced in one click.
+  // Edits create a new project, so this baseline is safe to keep in undo history.
+  let searchOrigin=p.layers;
   let selected=0,editTab='layers',optTab='results',selectedTarget=0,idx=0,tableMode='spectrum';
   let worker=null,workerUrl=null,busy='',dirty=false,filename='RII-designed.json',timer;
   const undos=[],redos=[],log=[];
@@ -3397,7 +3423,7 @@ const FilmPicker=(()=>{
     if (t) timer=setTimeout(()=>$('notice').hidden=true,8500);
   }
   $('notice').onclick=()=>message('');
-  const record=()=>({p,result,mc,idx,filename,dirty,selected,selectedTarget,editTab,optTab});
+  const record=()=>({p,result,mc,idx,filename,dirty,selected,selectedTarget,editTab,optTab,searchOrigin});
   function pushHistory() {
     undos.push(record());if (undos.length>36)undos.shift();redos.length=0;
   }
@@ -3405,7 +3431,7 @@ const FilmPicker=(()=>{
     const stack=back?undos:redos;
     if(!stack.length)return;
     stopWorker();(back?redos:undos).push(record());
-    ({p,result,mc,idx,filename,dirty,selected,selectedTarget,editTab,optTab}=stack.pop());
+    ({p,result,mc,idx,filename,dirty,selected,selectedTarget,editTab,optTab,searchOrigin}=stack.pop());
     refresh(back?'元に戻しました':'やり直しました');
   }
   function change(edit,text='変更を反映しました',mode='all') {
@@ -3422,9 +3448,10 @@ const FilmPicker=(()=>{
     }
     p=next;refresh(text);
   }
-  function replace(project,results,file,changed=false) {
+  function replace(project,results,file,changed=false,protect=false) {
     P.validate(project);
     stopWorker();pushHistory();p=project;result=results;mc=null;reference=null;
+    searchOrigin=protect?[]:p.layers;
     filename=file;dirty=changed;idx=result?result.items.findIndex(r=>same(r.layers,p.layers)):-1;
     editTab='layers';optTab=result?'results':'targets';selected=selectedTarget=0;
     refresh('読み込み完了');desk.arrange('reset');
@@ -3922,15 +3949,8 @@ const FilmPicker=(()=>{
   }
   function exportCSV(key) {
     let rows;
-    if (key==='results') {
-      P.check(result,'候補がありません。自動設計を実行してください。');
-      rows=[['rank','layers','rmse_pt','peak_pt','margin_pt','thickness_nm','relative_cost','pass','yield_pct','trials','ci_low_pct','ci_high_pct','worst_nm','worst_deg','worst_pol','sqp_adopted','recipe_incident_first'],
-        ...result.items.map((r,i)=>[i+1,r.layers.length,r.rmse,r.peak,-r.excess,r.thickness,r.cost,+r.pass,
-          r.tolerance?.yield,r.tolerance?.runs,r.tolerance?.ci95[0],r.tolerance?.ci95[1],r.worst.w,r.worst.a,r.worst.pol,r.sqp?+r.sqp.adopted:null,
-          r.layers.map(l=>p.materials[l.m].name+' '+terse(l.d,8)).join(' / ')])];
-    }
     if(key==='risk')rows=[['layer','minus1nm_rmse_pt','plus1nm_rmse_pt','change_pt','margin_pt'],...(mc||result?.items[idx]?.tolerance).risks.map(r=>[r.layer,r.minus,r.plus,r.change,-r.excess])];
-    download('co-film-'+key+'.csv',rows?P.asCSV(rows):P.csv(p,key));
+    download('co-film-'+key+'.csv',rows?P.asCSV(rows):P.csv(p,key,result?.items));
   }
   const safeFile=s=>s.replace(/[<>:"/\\|?*]/g,'_');
   function save() {
@@ -3957,7 +3977,7 @@ const FilmPicker=(()=>{
       });
       restored={items,evals:Number.isSafeInteger(data.results.evals)?data.results.evals:0};
     }
-    replace(next,restored,file);
+    replace(next,restored,file,false,true);
     if(data.op==='filmSpectrum'||data.film||data.layers&&!data.format)
       updateStatus('co-opt 膜構成を読込　目標仕様は仮設定');
     else {
@@ -3972,7 +3992,7 @@ const FilmPicker=(()=>{
         if(q)q.details=true;
         else requests.push({index:idx,layers:next.layers,details:true});
       }
-      if(requests.length)start('restore',false,requests);
+      if(requests.length)start('restore',null,requests);
       else if(restored)updateStatus('候補を再計算しました');
     }
   }
@@ -3991,13 +4011,43 @@ const FilmPicker=(()=>{
     stopWorker();updateStatus(text);render('opt');render('tolerance');
   }
   $('stop').onclick=()=>abort();
-  function start(op,confirmed=false,requests=null) {
+  function designScope() {
+    const n=p.layers.length,s=p.search,locked=p.layers.filter(l=>l.lock).length;
+    const used=p.materials.filter(m=>m.use).length;
+    const countOK=n<=64&&used>=(n===1?1:2);
+    const rangeOK=used>1||used===1&&s.min===1;
+    const en=Locale.lang==='en',layers=k=>en?k+(k===1?' layer':' layers'):k+' 層';
+    const high=used===1&&s.min===1?1:s.max;
+    const range=s.min===high?layers(high):s.min+(en?'–':' ～ ')+layers(high);
+    function option(value,title,description,enabled,checked=false){
+      return '<label><input type="radio" name="scope" value="'+value+'"'+(enabled?'':' disabled')+
+        (checked?' checked autofocus':'')+'><span><b>'+esc(title)+'</b><span>'+esc(description)+'</span></span></label>';
+    }
+    const body='<fieldset class="designScope"><legend>自動設計の対象</legend>'+
+      option('refine',en?'Keep the current stack ('+layers(n)+')':'現在の '+layers(n)+' を保つ',
+        locked===n?'すべての層が固定されています。調整する層の固定を解除してください。':'材料と層順を保ち、固定していない膜厚だけを調整します。',locked<n,locked<n)+
+      option('count',en?'Redesign with '+layers(n):layers(n)+' で材料と膜厚を再設計',
+        n>64?'材料を探索できるのは64層までです。':!countOK?'探索条件で使用材料を選んでください。2層以上には2種類以上必要です。':'層数を変えずに、使用材料から新しい並びと膜厚を探索します。',countOK)+
+      option('range',en?'Search across '+range:range+' で全体を再設計',
+        rangeOK?'探索条件に従って層数から選び直します。追加した層がなくなる場合があります。':'探索条件で使用材料と最小層数を確認してください。',rangeOK)+
+      '</fieldset>'+(locked?'<p class="scopeWarning">材料も再設計すると、固定した層も置き換わります。</p>':'');
+    dialog('自動設計',body,({scope})=>{
+      P.check(scope,'実行する操作を選んでください。');
+      if(scope==='refine') {
+        P.check(p.layers.every(l=>l.lock||l.d>=s.lo&&l.d<=s.hi),'調整する層が膜厚の探索範囲外です。探索範囲を広げるか、その層を固定してください。');
+        return start('refine');
+      }
+      return start('design',scope);
+    },'実行',490);
+  }
+  function start(op,scope=null,requests=null) {
     if (worker)throw Error('計算中です。完了を待つか、停止してください。');
     P.validate(p);
-    if (op==='design'&&!confirmed&&p.layers.some(l=>l.lock))
-      return dialog('自動設計','<p>自動設計では固定層を含む膜構成全体を作り直します。固定膜厚を保つには「膜厚調整」を使用してください。</p>',()=>start(op,true),'全層を再設計');
+    if(op==='design'&&!scope&&p.layers.length&&(!same(searchOrigin,p.layers)||p.layers.some(l=>l.lock)))return designScope();
     if(op==='compare')P.check(result,'比較する候補がありません。');
     const snapshot=p;
+    // The one-off layer-count constraint must not overwrite the user's range.
+    const jobProject=scope==='count'?{...p,search:{...p.search,min:p.layers.length,max:p.layers.length}}:p;
     busy=op;
     workerUrl=URL.createObjectURL(new Blob([$('core').textContent],{type:'text/javascript'}));
     worker=new Worker(workerUrl);
@@ -4028,17 +4078,18 @@ const FilmPicker=(()=>{
       } else {
         pushHistory();result=output;idx=0;mc=null;dirty=true;selected=0;
         p={...snapshot,probe:p.probe,layers:result.items[0].layers};
+        searchOrigin=op==='design'&&scope!=='count'?p.layers:[];
         optTab='results';editTab='layers';
         text=(op==='design'?'自動設計':'膜厚調整')+'完了　'+result.evals.toLocaleString()+' 回評価';
         desk.open('opt');
       }
       refresh(text);appendLog(t(text)+'　'+(summary?'RMSE '+fmt(summary.rmse,5)+' pt':''));
     };
-    worker.postMessage({op,project:p,films:O.films.forWorker(p),stacks:op==='compare'?result.items.map(r=>r.layers):requests});
+    worker.postMessage({op,project:jobProject,films:O.films.forWorker(jobProject),stacks:op==='compare'?result.items.map(r=>r.layers):requests});
   }
 
   const help={
-    guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>「探索条件」を確認し「自動設計」を実行します。現在の層順を保つ場合は「膜厚調整」を使います。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
+    guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>層を追加・編集した後の「自動設計」では、層順を保つ、同じ層数で材料も探す、層数から探し直す、の3つから選べます。「膜厚調整」は現在の層順と固定膜厚を保ちます。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
     physics:['計算条件と制限','<h3>光学モデル</h3><p>受動・等方・平行平面の膜を対象に、複素屈折率 N = n + ik、時間因子 exp(−iωt) で S/P 別の電場とパワーを計算します。屈折率を指定する入射側は無吸収です。k を含む半無限基板の T は基板に流入するパワーで、A は膜内の吸収です。</p><p>局所軸は P = S × 伝搬方向。膜の n, k は波長ごとに分散式または表の線形補間で求めます。α = 4πk/λ は材料の強度吸収係数です。文献の結晶軸を指定した値も等方膜の値として扱います。位相差は arg(P · S*)。無偏光の強度は S/P の算術平均です。厚い透明基板の裏面は非干渉の多重反射です。散乱、異方性、裏面コートを含みません。</p><h3>評価と順位</h3><p>各仕様の重みを波長・角度・偏光に等分します。上限・下限では一方的な超過を偏差とします。探索時は許容差を超えた偏差に加点します。順位は全点適合の案を先とし、適合案は RMSE、未達案は最大超過量 ＋ 0.02 × RMSE に、それぞれ層ペナルティ × 層数を加えた値が小さい順です。</p><p>材料列と膜厚は遺伝的探索、減衰最小二乗法、座標探索を組み合わせます。「KKT-SQP で仕上げる」が有効な場合、随伴法で全層の感度を求め、膜厚の上下限と分光仕様を考慮して追加調整します。0.1 nm に丸めて検証し、順位が改善した案だけを採用します。探索中は各帯域最大 40 分割と入力点、最終検証は設定分割数と入力点・分散節点で再計算します。離散点間の性能や大域最適性は保証しません。相対コストは各膜厚 × 材料係数の合計です。</p>'],
     agent:['AI から使う','<p>［ファイル → 設計を保存］で現在の設計を JSON に保存します。材料の文献 ID や単位、固定層を維持したまま、必要な変更だけを AI に依頼してください。</p><p>作成した JSON を［開く］から読み込み、［表示 → システムコンソール］で <code>inspect</code> と <code>analyze</code> を1つずつ実行します。使用材料、入射角、偏光、吸収、判定点を確認してください。</p><p>計算は端末内で完結します。学習済みモデルの組み込みや外部 API への自動送信はありません。</p>'],
     about:['co-film 0.3','<p>光学薄膜の設計・解析　オフライン試作版</p><p>膜材データは RefractiveIndex.INFO v2026-05-24（CC0）。成膜条件によって n, k は変わります。実成膜は未検証です。</p>']
