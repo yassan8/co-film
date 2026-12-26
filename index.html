@@ -428,8 +428,14 @@ dialog:has(#filmSelector) .actions{position:sticky;bottom:-1px;background:white;
 .filmSource b{font-size:13px;overflow-wrap:anywhere}
 .filmNotes{margin:3px 0 6px;color:#45556c;overflow:auto;max-height:47px;min-height:32px;overflow-wrap:anywhere;font-size:11.5px}
 .filmReadout{font-variant-numeric:tabular-nums;padding:5px 8px;gap:14px;background:#f1f5fa;border-block:1px solid var(--line)}
-.nkPlots{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;min-height:97px;margin-top:2px}
-.nkPlot{width:100%;height:auto;font:11px 'Segoe UI',sans-serif;fill:#42546a;font-variant-numeric:tabular-nums}
+.nkPlots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;min-height:97px;margin-top:3px}
+.nkGraph{min-width:0;height:clamp(138px,17dvh,168px);display:flex;flex-direction:column}
+.nkGraph .plotHead{flex-wrap:nowrap;padding:0 2px;gap:4px}
+.nkGraph .readout{flex:1;min-width:0;border:none;padding:0 0 0 4px;gap:7px;overflow:hidden}
+.nkGraph .plot{min-height:88px}
+.nkGraph .graph text.axis{font-size:11px}
+.nkGraph .graph text.axis:nth-last-of-type(1){font-size:13px;font-weight:600}
+.nkGraph .plotTools button{padding-inline:2px}
 .filmVersion{font-size:11px;text-align:right;overflow-wrap:anywhere}
 .filmFoot{margin-top:6px;min-height:22px}
 @container(max-width:597px){
@@ -456,13 +462,49 @@ dialog:has(#filmSelector) .actions{position:sticky;bottom:-1px;background:white;
  .filmList th:nth-child(1){width:24%}.filmList th:nth-child(3){width:18%}
  .filmList th,.filmList td{padding-inline:3px}
  .filmNotes{min-height:0;max-height:62px}
- .nkPlot{max-height:101px}
+ .nkGraph .readout{gap:3px;font-size:10px}
 }
 
 .filmReadout input{width:81px;height:21px;min-height:20px;padding:0 3px;font-weight:600;font-variant-numeric:tabular-nums}
 .filmReadout input[aria-invalid]{border-color:var(--danger)}
-.nkPlot{cursor:crosshair}
 @media(max-width:555px){.filmReadout input{width:70px}}
+
+/* Zoom controls live beside the legend, outside the data and the hit area. */
+.plotHead{display:flex;align-items:center;gap:2px 8px;padding:2px 7px 0 10px;flex-wrap:wrap;min-width:0}
+.plotHead .legend{flex:1 1 auto;padding:0;gap:2px 12px;min-height:19px}
+.plotHead .legend span{white-space:nowrap}
+.plotTools{display:inline-flex;gap:1px;align-items:center;margin-left:auto;flex:none}
+.plotTools button{display:inline-grid;place-items:center;color:#435a74;min-height:23px;min-width:23px;padding:0 4px;background:transparent;border:1px solid transparent;font-size:11px;border-radius:3px}
+.plotTools button:has(svg){padding:0}
+.plotTools [data-zoom=range]{color:#254e87}
+.plotTools.changed [data-zoom=range]{background:#e1efff;color:#144e98;border-color:#aec9ea}
+.plotTools button:hover:not(:disabled){background:#e4eefb;border-color:#afc5e3;color:#183c75}
+.plotTools button:disabled{opacity:.42}
+.plotTools button:focus-visible{outline-offset:0}
+.plot .plotSurface{position:absolute;inset:0}
+.plot .hit,.mapView canvas{cursor:crosshair;touch-action:none}
+.plot,.mapView{user-select:none}
+.plot:focus-visible,.mapView:focus-visible{outline:1px solid #356ddd;outline-offset:-1px}
+.zoomBox{position:absolute;z-index:2;pointer-events:none;background:#1667d21c;border:1px dashed #125bae;box-shadow:inset 0 0 0 1px #ffffff8c}
+.zoomBox.out{border:2px double #8c4307;background:#d578121a}
+.zoomBox.pan{border-style:solid;background:#2558860c}
+.zoomBox.out::before{content:'−';position:absolute;top:0;left:0;line-height:1;color:#7b3500;background:white;padding:1px 2px}
+.rangeInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rangeInputs input{width:100%;font-variant-numeric:tabular-nums}
+.rangeInputs+.hint{margin:0 0 9px}
+.rangeHelp{margin:12px 0 4px;border-top:1px solid var(--line);padding-top:9px;line-height:1.6}
+@container(max-width:445px){
+ .plotHead{padding-inline:5px;gap:2px 5px}
+ .plotHead .legend{gap:2px 8px}
+ .plotHead .legend span{gap:3px}
+ .plotHead .legend svg{width:16px}
+ .plotTools button{padding:0 3px}
+}
+.mapView{margin-left:var(--mapLeft,55px)}
+.mapView .axisY{left:calc(14px - var(--mapLeft,55px));width:max-content;white-space:nowrap}
+.mapView .mapTicks{pointer-events:none}
+.mapView .xtick{white-space:nowrap}
+.mapView[aria-busy=true] .scale{outline:1px dotted #45576c}
 </style>
 </head>
 <body>
@@ -2326,6 +2368,26 @@ Metal (例)|Metal (example)
 波長|Wavelength
 表示偏光|Plot polarization
 オプション|Options
+グラフの拡大・縮小|Plot zoom
+軸範囲…|Axes…
+軸の表示範囲を指定|Set axis ranges
+軸の表示範囲|Axis ranges
+横軸|Horizontal axis
+縦軸|Vertical axis
+表示可能範囲|Available range
+最小値|Minimum
+最大値|Maximum
+最大値は最小値より大きくしてください。|Maximum must be greater than minimum.
+縦軸の表示可能範囲を超えています。|The vertical range is outside the available limits.
+横軸の表示可能範囲を超えています。|The horizontal range is outside the available limits.
+指定した範囲が狭すぎます。|The selected range is too narrow.
+拡大|Zoom in
+縮小|Zoom out
+直前の表示範囲に戻す|Previous view
+全体|Fit
+全体表示に戻す|Reset view
+ホイールで縦軸を拡大縮小。ドラッグで拡大、Alt＋ドラッグで縮小、Shift＋ドラッグで移動、ダブルクリックで全体表示。|Scroll to zoom the vertical axis. Drag to zoom in, Alt + drag to zoom out, Shift + drag to pan, double-click to reset.
+このグラフだけに適用します。設計条件と CSV の出力範囲は変わりません。|Only this plot changes. Design settings and CSV export ranges stay the same.
 無コート|Bare
 無コート（無偏光）|Bare (unpol.)
 電場 CSV|Field CSV
@@ -2531,7 +2593,7 @@ const HelpEN={
  <li>Select a candidate to update every view. Pin stack keeps a reference curve while you examine another candidate.</li>
  <li>Configure errors under Analysis → Tolerances. Compare yield simulates all candidates with those settings.</li></ol>
  <h3>Film catalog</h3><p>The Film catalog entry in a layer selector changes just that layer. Clicking a source in Materials changes every layer using that material. Check the deposition notes and select data covering your wavelength range. A k value of 0* assumes no absorption. Choose Absorptance A in Spectrum to see coating losses.</p>
- <h3>Inspect and edit</h3><p>Click the spectrum or angle plot to change the other plot. Set physical thickness d in nm or enter QWOT = 4nd/λ at normal incidence and the reference wavelength. Drag the first cell of a row to move a layer.</p>
+ <h3>Inspect and edit</h3><p>Click the spectrum or angle plot to change the other plot. Scroll to zoom only the vertical axis. Drag to zoom in, Alt + drag to zoom out and Shift + drag to pan. Select Axes to enter exact ranges. Double-click or select Fit to reset.</p><p>Set physical thickness d in nm or enter QWOT = 4nd/λ at normal incidence and the reference wavelength. Drag the first cell of a row to move a layer.</p>
  <p>Open Workspace with the upper-left arrow and pin the navigator to reserve the left column. Collapse and reopen it with the arrow to keep the pin.</p><p>Use Window → Tile windows to arrange open views. Double-click a title bar to maximize. Esc restores the window. Save designs as local JSON under File → Save design.</p>`,
  physics:`<h3>Optical model</h3><p>Layers are passive, isotropic and plane parallel. S and P use the complex index N = n + ik and time dependence exp(−iωt). The incident medium is lossless. For a semi-infinite absorbing substrate, T is power entering the substrate and A is absorption in the coating.</p>
  <p>The local axis P = S × propagation direction. Relative phase is arg(P · S*). Unpolarized intensity is the mean of S and P. An optional uncoated rear surface uses incoherent multiple reflections in a thick transparent substrate. Film n and k use wavelength-dependent formulas and linear interpolation of tables. The intensity absorption coefficient is α = 4πk/λ. Directional data are treated as scalar indices. The model omits scattering and anisotropy.</p>
@@ -2996,6 +3058,254 @@ const Diagrams=((O,C)=>{
 })(typeof module==='undefined'?Optics:require('./optics.js'),typeof module==='undefined'?Colour:require('./palette.js'));
 if(typeof module!=='undefined')module.exports=Diagrams;
 
+// View-only graph gestures. Ranges are [xMin, xMax, yMin, yMax] in physical
+// units. They never enter the optical project, undo stack or exported sweeps.
+const PlotView=(()=>{
+  'use strict';
+  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+  const states=new Map(),active=new Map();
+  function detach(k){active.get(k)?.dispose();active.delete(k);}
+  function clear(k){if(k===undefined)states.clear();else states.delete(k);}
+  const span=(r,i)=>r[i+1]-r[i];
+  const tolerance=(r,i)=>Math.max(Math.abs(r[i]),Math.abs(r[i+1]),span(r,i))*Number.EPSILON*16;
+  const same=(a,b)=>a.every((n,i)=>Math.abs(n-b[i])<=Math.max(tolerance(a,i&2),tolerance(b,i&2)));
+  // Keep enough precision to distinguish ticks even on an axis far from zero.
+  function minimum(base,i,at){
+    return Math.min(span(base,i),Math.max(span(base,i)*1e-7,Math.abs(at)*1e-11));
+  }
+  function constrain(a,b,lo,hi,minSpan){
+    const width=clamp(b-a,minSpan,hi-lo);
+    if(width>=hi-lo)return [lo,hi];
+    const x=clamp(a+(b-a-width)/2,lo,hi-width);
+    return [x,Math.min(x+width,hi)];
+  }
+  function transform(view,base,limits,op,start,end,factor=1,axes=[true,true]){
+    const next=[];
+    for(const i of [0,2]){
+      const j=i/2,d=span(view,i),s=start[j],e=end[j];
+      if(!axes[j]){next.push(view[i],view[i+1]);continue;}
+      let a,b;
+      if(op==='pan'){a=view[i]+(s-e)*d;b=a+d;}
+      else if(op==='scale'){a=view[i]+s*d*(1-factor);b=a+d*factor;}
+      else if(op==='out'){
+        const ratio=Math.abs(e-s);
+        if(!ratio){next.push(view[i],view[i+1]);continue;}
+        a=view[i]-Math.min(s,e)*d/ratio;b=a+d/ratio;
+      }else{a=view[i]+Math.min(s,e)*d;b=view[i]+Math.max(s,e)*d;}
+      if(!Number.isFinite(a)||!Number.isFinite(b))return view;
+      next.push(...constrain(a,b,limits[i],limits[i+1],minimum(base,i,a)));
+    }
+    return next;
+  }
+  function validate(value,base,limits){
+    if(value.length!==4||!value.every(Number.isFinite))throw Error('値を数値で入力してください。');
+    for(const i of [0,2]){
+      const delta=span(value,i);
+      if(!(delta>0))throw Error('最大値は最小値より大きくしてください。');
+      if(value[i]<limits[i]||value[i+1]>limits[i+1])throw Error(i?'縦軸の表示可能範囲を超えています。':'横軸の表示可能範囲を超えています。');
+      if(!Number.isFinite(delta)||delta<minimum(base,i,value[i])*.999999)throw Error('指定した範囲が狭すぎます。');
+    }
+    return value.slice();
+  }
+  function displayNumber(v,width){
+    // Match precision to the interval rather than the magnitude of each endpoint.
+    if(v!==0&&Math.abs(v)<1e-4){
+      const precision=clamp(Math.ceil(Math.log10(Math.abs(v)/width))+5,5,15);
+      return String(+v.toPrecision(precision));
+    }
+    const decimals=clamp(4-Math.floor(Math.log10(width)),0,14);
+    return String(+v.toFixed(decimals));
+  }
+  function describe(a,b,unit){
+    return displayNumber(a,b-a)+' – '+displayNumber(b,b-a)+(unit?' '+unit:'');
+  }
+  function attach(k,{host,hit,bar,readout,xlabel,ylabel,xunit,yunit,signature,redraw,fastDraw,hover,leave,choose}){
+    detach(k);
+    if(states.get(k)?.signature!==signature)states.set(k,{signature,range:null,history:[],wheel:0});
+    const state=states.get(k);
+    let base,limits,drag=null,pointer=null,frame=0,settle=0,clickTimer=0,lastTap=null,selection=null,disposed=false;
+    const range=()=>state.range||base;
+    const rangeText=v=>'X  '+describe(v[0],v[1],xunit)+'　·　Y  '+describe(v[2],v[3],yunit);
+    const tools=document.createElement('div');
+    tools.className='plotTools';tools.setAttribute('role','group');
+    tools.setAttribute('aria-label',Locale.t('グラフの拡大・縮小'));
+    const control=(id,contents,title,fn)=>{
+      const b=document.createElement('button');b.type='button';b.dataset.zoom=id;
+      b.innerHTML=contents;b.title=Locale.t(title);b.setAttribute('aria-label',b.title);
+      if(fn)b.onclick=fn;
+      tools.append(b);return b;
+    };
+    const edit=control('range',Locale.t('軸範囲…'),'軸の表示範囲を指定');
+    edit.dataset.act='plotRange:'+k;edit.setAttribute('aria-haspopup','dialog');
+    const plus=control('in',graphic('<path d="M4 10h12M10 4v12"/>',15),'拡大',()=>scale(.8));
+    const minus=control('out',graphic('<path d="M4 10h12"/>',15),'縮小',()=>scale(1.25));
+    const previous=control('back',icon('undo',14),'直前の表示範囲に戻す',back);
+    const all=control('reset',Locale.t('全体'),'全体表示に戻す',reset);
+    bar.append(tools);
+    host.tabIndex=0;host.setAttribute('role','group');host.setAttribute('aria-label',xlabel+' / '+ylabel);
+    host.setAttribute('aria-description',Locale.t('ホイールで縦軸を拡大縮小。ドラッグで拡大、Alt＋ドラッグで縮小、Shift＋ドラッグで移動、ダブルクリックで全体表示。'));
+    function sync(){
+      const v=range();
+      if(!v)return;
+      host.dataset.range=v.join(',');host.dataset.zoomed=String(!!state.range);
+      tools.classList.toggle('changed',!!state.range);
+      edit.title=Locale.t('軸の表示範囲を指定')+'\n'+rangeText(v);
+      previous.disabled=state.history.length===0;all.disabled=!state.range;
+      for(const [b,f] of [[plus,.8],[minus,1.25]])b.disabled=same(v,scaled(f));
+    }
+    function setBase(home,vertical){
+      base=home.slice();limits=[home[0],home[1],...vertical];
+      sync();return range();
+    }
+    function queue(wheel=false){
+      clearTimeout(settle);
+      settle=wheel&&fastDraw?setTimeout(()=>queue(),160):0;
+      if(!frame)frame=requestAnimationFrame(()=>{
+        frame=0;
+        if(disposed)return;
+        (settle?fastDraw:redraw)();
+        if(pointer&&!drag){
+          const r=hit()?.getBoundingClientRect();
+          if(inside(pointer,r))hover(...position(pointer,r));
+        }
+      });
+    }
+    function clearTap(){clearTimeout(clickTimer);clickTimer=0;lastTap=null;}
+    function apply(next,wheel=false){
+      if(!base||disposed||same(range(),next))return;
+      clearTap();
+      const now=performance.now();
+      if(!wheel||!state.wheel||now-state.wheel>310){
+        state.history.push(state.range);
+        if(state.history.length>32)state.history.shift();
+      }
+      state.wheel=wheel?now:0;
+      state.range=same(base,next)?null:next;
+      if(state.history.length&&same(state.history.at(-1)||base,range())){state.history.pop();state.wheel=0;}
+      sync();queue(wheel);
+    }
+    function back(){
+      if(!state.history.length)return;
+      clearTap();state.range=state.history.pop();state.wheel=0;sync();queue();
+    }
+    function reset(){clearTap();if(base)apply(base);}
+    function scaled(f,p=[.5,.5],axes){
+      return transform(range(),base,limits,'scale',p,p,f,axes);
+    }
+    function scale(f){if(base)apply(scaled(f));}
+    function position(e,rect){
+      return [clamp((e.clientX-rect.left)/rect.width,0,1),clamp((rect.bottom-e.clientY)/rect.height,0,1)];
+    }
+    function inside(e,rect){
+      return rect&&rect.width&&rect.height&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom;
+    }
+    function wheel(e){
+      if(!base||e.ctrlKey||e.metaKey||!e.deltaY)return;
+      const r=hit()?.getBoundingClientRect();
+      if(!r||e.clientY<r.top||e.clientY>r.bottom||e.clientX>r.right)return;
+      e.preventDefault();
+      if(drag)return;
+      pointer={clientX:e.clientX,clientY:e.clientY};
+      const steps=clamp(e.deltaY*(e.deltaMode===1?1/3:e.deltaMode===2?3:.01),-4,4);
+      const next=scaled(1.25**steps,position(e,r),[false,true]);
+      apply(next,true);
+    }
+    function down(e){
+      if(!base||!e.isPrimary||e.button!==0||drag)return;
+      const r=hit()?.getBoundingClientRect();if(!inside(e,r))return;
+      e.preventDefault();host.focus({preventScroll:true});
+      const p=position(e,r);
+      drag={id:e.pointerId,r,start:p,origin:range(),op:e.shiftKey?'pan':e.altKey?'out':'in',moved:false};
+      host.setPointerCapture(e.pointerId);
+      if(lastTap&&performance.now()-lastTap.time<340&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<6){
+        clearTap();drag.double=true;
+      }
+    }
+    function preview(e){
+      const {r,start,op,origin}=drag,p=position(e,r);
+      const axes=[Math.abs(start[0]-p[0])*r.width>=5,Math.abs(start[1]-p[1])*r.height>=5];
+      if(!axes[0]&&!axes[1]){
+        if(selection)selection.hidden=true;
+        drag.next=null;
+        return;
+      }
+      clearTap();drag.moved=true;
+      const next=transform(origin,base,limits,op,start,p,1,axes);
+      drag.next=next;
+      if(!selection){
+        selection=document.createElement('div');selection.className='zoomBox '+op;
+        selection.setAttribute('aria-hidden','true');host.append(selection);
+      }
+      const h=host.getBoundingClientRect();
+      let x=axes[0]?Math.min(start[0],p[0]):0,y=axes[1]?1-Math.max(start[1],p[1]):0;
+      let w=axes[0]?Math.abs(start[0]-p[0]):1,height=axes[1]?Math.abs(start[1]-p[1]):1;
+      if(op==='pan'){
+        x=(origin[0]-next[0])/span(origin,0);y=(next[2]-origin[2])/span(origin,2);
+        w=1-Math.abs(x);height=1-Math.abs(y);
+        x=Math.max(0,x);y=Math.max(0,y);
+      }
+      selection.hidden=false;
+      Object.assign(selection.style,{left:(r.left-h.left+x*r.width)+'px',top:(r.top-h.top+y*r.height)+'px',width:(w*r.width)+'px',height:(height*r.height)+'px'});
+      readout.textContent=rangeText(next);
+    }
+    function move(e){
+      if(!base)return;
+      if(drag){if(e.pointerId===drag.id)preview(e);return;}
+      const r=hit()?.getBoundingClientRect();
+      pointer=inside(e,r)?{clientX:e.clientX,clientY:e.clientY}:null;
+      if(pointer)hover(...position(e,r));else leave();
+    }
+    function cancel(){
+      const d=drag;drag=null;
+      selection?.remove();selection=null;
+      if(d&&host.hasPointerCapture(d.id))host.releasePointerCapture(d.id);
+      if(d&&!disposed)leave();
+    }
+    function up(e){
+      if(!drag||e.pointerId!==drag.id)return;
+      preview(e);
+      const {moved,next,op,double,r}=drag;
+      const p=position(e,r);
+      pointer=null;cancel();
+      if(moved){if(next)apply(next);return;}
+      if(op!=='in'||!inside(e,r))return;
+      if(double){reset();return;}
+      if(!choose)return;
+      if(!state.range){choose(...p);return;}
+      // Distinguish a double-click reset from changing the linked wavelength or angle.
+      clearTap();lastTap={x:e.clientX,y:e.clientY,time:performance.now()};
+      clickTimer=setTimeout(()=>{clearTap();if(!disposed)choose(...p);},340);
+    }
+    function key(e){
+      if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||!base)return;
+      if(e.key==='Escape'&&drag)cancel();
+      else if(drag)return;
+      else if(e.key==='+'||e.key==='=')scale(.8);
+      else if(e.key==='-')scale(1.25);
+      else if(e.key==='0'||e.key==='Home')reset();
+      else if(e.key==='Backspace')back();
+      else return;
+      e.preventDefault();e.stopPropagation();
+    }
+    const events={
+      wheel,pointerdown:down,pointermove:move,pointerup:up,
+      pointercancel:cancel,lostpointercapture:e=>{if(drag?.id===e.pointerId)cancel();},
+      pointerleave:()=>{pointer=null;if(!drag)leave();},keydown:key,blur:cancel,
+      dblclick:e=>{if(e.button===0&&inside(e,hit()?.getBoundingClientRect())){e.preventDefault();reset();}}
+    };
+    for(const [name,fn] of Object.entries(events))host.addEventListener(name,fn,{passive:false});
+    const controller={setBase,get range(){return range();},get limits(){return limits;},xlabel,ylabel,xunit,yunit,
+      set:value=>apply(validate(value,base,limits)),
+      dispose(){
+        disposed=true;clearTap();clearTimeout(settle);cancelAnimationFrame(frame);cancel();
+        for(const [name,fn] of Object.entries(events))host.removeEventListener(name,fn);
+      }};
+    active.set(k,controller);return controller;
+  }
+  return {attach,detach,clear,get:k=>active.get(k),transform,validate,describe,displayNumber};
+})();
+if(typeof module!=='undefined')module.exports=PlotView;
+
 const fmt=(x,n=3)=>x==null||!Number.isFinite(x)?'—':(Math.abs(x)<0.5*10**(-n)?0:x).toFixed(n);
 const terse=(x,n=4)=>Number.isFinite(x)?String(+x.toFixed(n)):'—';
 const colorFor=i=>Colour.film(i);
@@ -3005,7 +3315,7 @@ const choice=(values,current)=>Object.entries(values).map(([key,name])=>'<option
 const Charts=(()=>{
   const palette=new Proxy({},{get:(_,key)=>Colour.lines()[key]});
   const monitors={};
-  function stop(k){monitors[k]?.disconnect();delete monitors[k];}
+  function stop(k){PlotView.detach(k);monitors[k]?.disconnect();delete monitors[k];}
   function extent(a){
     let min=Infinity,max=-Infinity;
     for (const v of a) if (Number.isFinite(v)){min=Math.min(min,v);max=Math.max(max,v);}
@@ -3015,104 +3325,166 @@ const Charts=(()=>{
     const raw=(max-min)/count,unit=10**Math.floor(Math.log10(raw));
     const step=([1,2,2.5,5,10].find(x=>x>=raw/unit-1e-8)||10)*unit;
     const arr=[];
-    for (let i=Math.ceil(min/step-1e-9);i<=Math.floor(max/step+1e-9)&&arr.length<40;i++) arr.push(+((i*step).toPrecision(12)));
+    for (let i=Math.ceil(min/step-1e-9);i<=Math.floor(max/step+1e-9)&&arr.length<40;i++) arr.push(+((i*step).toPrecision(15)));
+    if(arr.length<2&&count<10)return ticks(min,max,count*2);
     return {step,arr};
   }
   function axisNumber(n,step) {
-    return (Math.abs(n)>0&&(step<1e-5||Math.abs(n)>=1e6))?n.toExponential(2):terse(n,6);
+    if(!n)return '0';
+    const digits=Math.max(0,Math.ceil(-Math.log10(step)+1-1e-9));
+    if(Math.abs(n)<1e-4||Math.abs(n)>=1e7) {
+      const decimals=Math.min(13,Math.max(0,Math.ceil(Math.log10(Math.abs(n)/step))+1));
+      return n.toExponential(decimals).replace(/\.?0+e/,'e');
+    }
+    return terse(n,Math.min(14,digits));
+  }
+  function nearest(arr,v) {
+    let lo=0,hi=arr.length-1;
+    while(hi-lo>1){const mid=(lo+hi)>>1;if(arr[mid][0]<=v)lo=mid;else hi=mid;}
+    return Math.abs(v-arr[lo][0])<=Math.abs(v-arr[hi][0])?arr[lo]:arr[hi];
+  }
+  function homeY(low,high,unit,phase,fixed,count) {
+    if(fixed)return fixed;
+    if(phase)return [-180,180];
+    const range=Math.max(1e-6,high-low),base=high<1e-10?1:high;
+    const small=low>=75&&high<=100.000001&&unit==='%';
+    const step=ticks(small?Math.min(low,99.9):0,small?100:base*1.025,count).step;
+    let min=small?Math.max(0,Math.floor((low-Math.max(range*.05,1e-5))/step)*step):0;
+    const ceiling=unit==='%'?100:unit==='°'?90:Infinity;
+    const max=small?100:Math.min(ceiling,Math.ceil(base/step-1e-10)*step);
+    if(max<=min)min=Math.max(0,max-1);
+    return [min,max];
+  }
+  // Clip in data coordinates. At high zoom, off-screen markers and lines can
+  // otherwise create enormous SVG coordinates and lose sub-pixel precision.
+  function linePath(data,phase,[left,right,bottom,top],x,y){
+    let path='',pen=false,last=null;
+    const point=(u,v)=>fmt(x(u),2)+' '+fmt(y(v),2);
+    for(const row of data){
+      const [u,v]=row;
+      if(!Number.isFinite(v)){last=null;pen=false;continue;}
+      if(!last||phase&&Math.abs(last[1]-v)>180){last=row;pen=false;continue;}
+      const [a,b]=last;last=row;
+      if(a>right||u<left||Math.max(v,b)<bottom||Math.min(v,b)>top){pen=false;continue;}
+      let lo=0,hi=1;
+      if(u>a){lo=Math.max(lo,(left-a)/(u-a));hi=Math.min(hi,(right-a)/(u-a));}
+      if(v!==b){
+        lo=Math.max(lo,((v>b?bottom:top)-b)/(v-b));
+        hi=Math.min(hi,((v>b?top:bottom)-b)/(v-b));
+      }
+      if(hi<lo){pen=false;continue;}
+      if(!pen||lo>0)path+='M'+point(a+(u-a)*lo,b+(v-b)*lo);
+      path+='L'+point(hi===1?u:a+(u-a)*hi,hi===1?v:b+(v-b)*hi);
+      pen=hi===1;
+    }
+    return path;
   }
   function plot(root,k,opt) {
     stop(k);
-    const {lines,from,to,unit,probe,choose,phase,bands=[],fixed}=opt;
+    const {lines:original,from:start,to:end,unit,probe,choose,phase,bands=[],fixed}=opt;
     const xlabel=Locale.t(opt.xlabel),ylabel=Locale.t(opt.ylabel);
-    for(const line of lines)line.label=Locale.t(line.label);
-    const [low,high]=extent(lines.flatMap(l=>l.data.map(p=>p[1])));
-    if (!Number.isFinite(low)) {
+    for(const line of original)line.label=Locale.t(line.label);
+    const [low,high]=extent(original.flatMap(l=>l.data.map(p=>p[1])));
+    if(!Number.isFinite(low)){
       root.insertAdjacentHTML('beforeend','<div class="empty">この範囲で定義できる値がありません。</div>');return;
     }
+    const bar=document.createElement('div');bar.className='plotHead';
     const legend=document.createElement('div');legend.className='legend';
-    legend.innerHTML=lines.map(l=>'<span><svg width="24" height="12" aria-hidden="true">'+
+    legend.innerHTML=original.map(l=>'<span><svg width="24" height="12" aria-hidden="true">'+
       (l.marker?'<circle cx="12" cy="6" r="2.7" fill="white" stroke="'+l.color+'" stroke-width="1.6"/>':
         '<path d="M0 6 H24" stroke="'+l.color+'" stroke-width="2" stroke-dasharray="'+(l.dash||'none')+'"/>')+
       '</svg>'+esc(l.label)+'</span>').join('');
     const box=document.createElement('div');box.className='plot';
+    const drawing=document.createElement('div');drawing.className='plotSurface';
     const caption=document.createElement('div');caption.className='readout';
-    root.append(legend,box,caption);
+    box.append(drawing);
+    if(opt.compact){bar.append(caption);root.append(bar,box);}
+    else{bar.append(legend);root.append(bar,box,caption);}
+    let lines=original,oldFrom=start,oldTo=end,read=()=>{},rest=()=>{},select=()=>{};
+    const viewport=PlotView.attach(k,{
+      host:box,bar,hit:()=>drawing.querySelector('.hit'),readout:caption,
+      xlabel,ylabel,xunit:opt.xunit,yunit:unit,signature:JSON.stringify([start,end,opt.quantity,fixed]),
+      redraw:draw,hover:t=>read(t),leave:()=>rest(),choose:choose?t=>select(t):null
+    });
+    let drawnWidth=0,drawnHeight=0;
     function draw() {
       const W=box.clientWidth,H=box.clientHeight;
-      if (!W||!H)return;
-      const L=W>420?61:48,R=W-22,U=11,B=H-39;
-      let min=0,max=1;
-      const count=Math.max(3,Math.floor((B-U)/42));
-      if (fixed) [min,max]=fixed;
-      else if (phase) {min=-180;max=180;}
-      else {
-        const range=Math.max(1e-6,high-low);
-        const base=high<1e-10?1:high;
-        const small=low>=75&&high<=100.000001&&unit==='%';
-        const step=ticks(small?Math.min(low,99.9):0,small?100:base*1.025,count).step;
-        min=small?Math.max(0,Math.floor((low-Math.max(range*.05,1e-5))/step)*step):0;
-        max=small?100:Math.ceil((base-1e-12)/step)*step;
-        if (unit==='%')max=Math.min(100,max);
-        if (max<=min)min=Math.max(0,max-1);
+      if(!W||!H)return;
+      drawnWidth=W;drawnHeight=H;
+      const U=11,B=H-(opt.compact?34:39),count=Math.max(3,Math.floor((B-U)/42));
+      const home=homeY(low,high,unit,phase,fixed,count);
+      const limits=phase?[-180,180]:[0,unit==='%'?100:unit==='°'?90:Infinity];
+      const range=viewport.setBase([start,end,...home],limits);
+      const [from,to,min,max]=range;
+      if(from!==oldFrom||to!==oldTo){
+        try{
+          lines=opt.resample&&(from!==start||to!==end)?opt.resample(from,to):original;
+          oldFrom=from;oldTo=to;
+        }catch(err){
+          drawing.innerHTML='<div class="empty warn">'+esc(Locale.t(err.message))+'</div>';
+          read=rest=select=()=>{};return;
+        }
       }
-      const x=v=>L+(v-from)/(to-from)*(R-L), y=v=>B-(v-min)/(max-min)*(B-U);
-      const xt=ticks(from,to,Math.max(3,Math.floor((R-L)/65)));
-      const yt=phase?{arr:H<202?[-180,-90,0,90,180]:[-180,-120,-60,0,60,120,180],step:60}:ticks(min,max,count+1);
-      let svg='<svg class="graph" viewBox="0 0 '+W+' '+H+'" aria-label="'+esc(ylabel+' / '+xlabel)+'" role="img">'+
+      const yt=phase&&min===-180&&max===180?{arr:H<202?[-180,-90,0,90,180]:[-180,-120,-60,0,60,120,180],step:60}:ticks(min,max,count+1);
+      const labelWidth=t=>Math.max(0,...t.arr.map(n=>axisNumber(n,t.step).length))*6.25;
+      const L=Math.ceil(Math.max(W>420?61:48,28+labelWidth(yt)));
+      let xt=ticks(from,to,Math.max(2,Math.floor((W-22-L)/65)));
+      const R=W-Math.ceil(Math.max(22,labelWidth(xt)/2+4));
+      if(labelWidth(xt)>51)xt=ticks(from,to,Math.max(2,Math.floor((R-L)/(labelWidth(xt)+16))));
+      const x=v=>L+(v-from)/(to-from)*(R-L),y=v=>B-(v-min)/(max-min)*(B-U);
+      let svg='<svg class="graph'+(opt.compact?' nkPlot':'')+'" viewBox="0 0 '+W+' '+H+'" aria-label="'+esc(ylabel+' / '+xlabel)+'" role="img">'+
         '<defs><clipPath id="clip-'+k+'"><rect x="'+L+'" width="'+(R-L)+'" y="'+(U-1)+'" height="'+(B-U+2)+'"/></clipPath></defs>';
-      for (const b of bands) {
-        svg+='<rect x="'+x(b.start)+'" y="'+U+'" width="'+Math.max(0,x(b.end)-x(b.start))+'" height="'+(B-U)+'" fill="'+b.color+'" opacity=".27"/>';
-        if (x(b.end)-x(b.start)>20)svg+='<text x="'+x((b.start+b.end)/2)+'" y="'+(U+13)+'" text-anchor="middle">'+b.id+' '+Colour.tag(b.material)+'</text>';
+      for(const b of bands){
+        const a=Math.max(from,b.start),z=Math.min(to,b.end);
+        if(z<=a)continue;
+        svg+='<rect x="'+x(a)+'" y="'+U+'" width="'+(x(z)-x(a))+'" height="'+(B-U)+'" fill="'+b.color+'" opacity=".27"/>';
+        if(x(z)-x(a)>28)svg+='<text x="'+x((a+z)/2)+'" y="'+(U+13)+'" text-anchor="middle">'+b.id+' '+Colour.tag(b.material)+'</text>';
       }
-      for (const t of xt.arr) svg+='<path stroke="#e1e6ec" d="M'+x(t)+' '+U+'V'+B+'"/><text x="'+x(t)+'" y="'+(B+16)+'" text-anchor="middle">'+axisNumber(t,xt.step)+'</text>';
-      for (const t of yt.arr) svg+='<path stroke="#e1e6ec" d="M'+L+' '+y(t)+'H'+R+'"/><text x="'+(L-8)+'" y="'+(y(t)+4)+'" text-anchor="end">'+axisNumber(t,yt.step)+'</text>';
+      for(const t of xt.arr)svg+='<path stroke="#e1e6ec" d="M'+x(t)+' '+U+'V'+B+'"/><text class="xTick" x="'+x(t)+'" y="'+(B+16)+'" text-anchor="middle">'+axisNumber(t,xt.step)+'</text>';
+      for(const t of yt.arr)svg+='<path stroke="#e1e6ec" d="M'+L+' '+y(t)+'H'+R+'"/><text class="yTick" x="'+(L-8)+'" y="'+(y(t)+4)+'" text-anchor="end">'+axisNumber(t,yt.step)+'</text>';
       svg+='<rect class="frame" x="'+L+'" y="'+U+'" width="'+(R-L)+'" height="'+(B-U)+'"/>'+
         '<text class="axis" x="'+((L+R)/2)+'" y="'+(H-5)+'" text-anchor="middle">'+esc(xlabel)+'</text>'+
-        '<text class="axis" text-anchor="middle" transform="translate(13 '+((U+B)/2)+') rotate(-90)">'+esc(ylabel)+'</text><g clip-path="url(#clip-'+k+')">';
-      for (const l of lines) {
-        let d='',last=null;
-        const dots=l.marker||l.data.length===1;
-        let i=0;
-        for(const [vx,vy] of l.data) {
-          if(!Number.isFinite(vy)){last=null;continue;}
-          const coord=fmt(x(vx),2)+' '+fmt(y(vy),2);
-          if (dots) {
-            if (i++%Math.max(1,Math.ceil(l.data.length/250))===0)
-              svg+='<circle cx="'+x(vx)+'" cy="'+y(vy)+'" r="2.35" stroke="'+l.color+'" stroke-width="1.5" fill="white"/>';
-          } else {
-            d+=(last==null||phase&&Math.abs(last-vy)>180?'M':'L')+coord;
-            last=vy;
+        '<text class="axis" text-anchor="middle" transform="translate(13 '+((U+B)/2)+') '+(opt.compact?'translate(0 4)':'rotate(-90)')+'">'+esc(ylabel)+'</text><g clip-path="url(#clip-'+k+')">';
+      for(const l of lines){
+        if(l.marker||l.data.length===1){
+          const visible=l.data.filter(([u,v])=>u>=from&&u<=to&&v>=min&&v<=max&&Number.isFinite(v));
+          const stride=Math.max(1,Math.ceil(visible.length/250));
+          for(let i=0;i<visible.length;i+=stride){
+            const [vx,vy]=visible[i];
+            svg+='<circle cx="'+x(vx)+'" cy="'+y(vy)+'" r="2.35" stroke="'+l.color+'" stroke-width="1.5" fill="white"/>';
           }
+        }else{
+          const d=linePath(l.data,phase,range,x,y);
+          if(d)svg+='<path class="series" stroke="'+l.color+'" stroke-width="'+(l.width||1.85)+'" stroke-linejoin="round" stroke-dasharray="'+(l.dash||'none')+'" d="'+d+'" fill="none"/>';
         }
-        if(d)svg+='<path stroke="'+l.color+'" stroke-width="'+(l.width||1.85)+'" stroke-linejoin="round" stroke-dasharray="'+(l.dash||'none')+'" d="'+d+'" fill="none"/>';
       }
-      box.innerHTML=svg+'<g class="marker"></g></g><rect class="hit" x="'+L+'" y="'+U+'" width="'+(R-L)+'" height="'+(B-U)+'" fill="transparent" style="cursor:crosshair"/></svg>';
-      const marker=box.querySelector('.marker'),hit=box.querySelector('.hit');
-      const at=t=>Math.max(from,Math.min(to,from+(t-box.getBoundingClientRect().left-L)/(R-L)*(to-from)));
-      function nearest(arr,v) {
-        let lo=0,hi=arr.length-1;
-        while(hi-lo>1){const mid=(lo+hi)>>1;if(arr[mid][0]<=v)lo=mid;else hi=mid;}
-        return Math.abs(v-arr[lo][0])<=Math.abs(v-arr[hi][0])?arr[lo]:arr[hi];
-      }
-      function read(v) {
-        const val=nearest(lines[0].data,v)[0],cx=x(val);
+      drawing.innerHTML=svg+'<g class="marker"></g></g><rect class="hit" x="'+L+'" y="'+U+'" width="'+(R-L)+'" height="'+(B-U)+'" fill="transparent"/></svg>';
+      const marker=drawing.querySelector('.marker'),at=t=>from+t*(to-from);
+      const decimals=(range,n)=>Math.min(12,Math.max(n,Math.ceil(3-Math.log10(range))));
+      function show(v){
+        const val=opt.exact?v:nearest(lines[0].data,v)[0],cx=x(val);
+        if(!Number.isFinite(val)||v<from||v>to||val<from||val>to){
+          marker.innerHTML='';caption.textContent='X  '+PlotView.describe(from,to,opt.xunit)+'　·　Y  '+PlotView.describe(min,max,unit);return;
+        }
         let marks='<path d="M'+cx+' '+U+'V'+B+'" stroke="#94a3b8" stroke-dasharray="3 3"/>';
-        let text='<b>'+esc(terse(val,4))+' '+esc(opt.xunit)+'</b>';
-        for(const l of lines) {
-          if(l.skip) continue;
-          const [,a]=nearest(l.data,val);
-          if(Number.isFinite(a))marks+='<circle cx="'+cx+'" cy="'+y(a)+'" r="2.8" fill="white" stroke="'+l.color+'" stroke-width="1.4"/>';
-          text+='<span style="color:'+Colour.onWhite(l.color)+'">'+esc(l.label)+' <b>'+fmt(a,3)+esc(unit)+'</b></span>';
+        let text='<b>'+esc(terse(val,decimals(to-from,4)))+' '+esc(opt.xunit)+'</b>';
+        for(const l of lines){
+          if(l.skip)continue;
+          const a=opt.exact?opt.exact(val):nearest(l.data,val)[1];
+          if(Number.isFinite(a)&&a>=min&&a<=max)marks+='<circle cx="'+cx+'" cy="'+y(a)+'" r="2.8" fill="white" stroke="'+l.color+'" stroke-width="1.4"/>';
+          text+='<span style="color:'+Colour.onWhite(l.color)+'">'+esc(l.label)+' <b>'+(opt.format?esc(opt.format(a)):fmt(a,decimals(max-min,3)))+esc(unit)+'</b></span>';
         }
         marker.innerHTML=marks;caption.innerHTML=text;
       }
-      hit.onpointermove=e=>read(at(e.clientX));
-      hit.onpointerleave=()=>read(probe);
-      if (choose) hit.onclick=e=>choose(nearest(lines[0].data,at(e.clientX))[0]);
-      read(probe);
+      read=t=>show(at(t));rest=()=>show(typeof probe==='function'?probe():probe);
+      select=t=>choose(opt.exact?at(t):nearest(lines[0].data,at(t))[0]);
+      rest();
     }
-    monitors[k]=new ResizeObserver(draw);monitors[k].observe(box);draw();
+    monitors[k]=new ResizeObserver(()=>{
+      if(box.clientWidth!==drawnWidth||box.clientHeight!==drawnHeight)draw();
+    });
+    monitors[k].observe(box);draw();
+    return ()=>rest();
   }
 
   function dataKey(q,pol,r) {
@@ -3138,11 +3510,12 @@ const Charts=(()=>{
       '<div class="grow"></div>'+button('plotOptions','オプション')+button('csv:'+k,'CSV',{title:spectrum?'分光特性 CSV':'入射角特性 CSV'})+'</div>';
     const rows=Optics.sweep(p,k);
     const from=spectrum?v.from:v.a0,to=spectrum?v.to:v.a1,prop=spectrum?'w':'a';
+    const series=calculate=>({calculate,data:rows.map(r=>[r[prop],calculate(r)])});
     const channels=q==='delta'?['R','T']:q==='psi'?['U']:phase?['S','P']:v.pol==='B'?['S','P','U']:[v.pol];
     const lines=channels.map(pol=>({color:palette[pol]||(pol==='R'?palette.S:palette.P),
       label:q==='psi'?'Ψ':q==='delta'?'Δ'+pol:pol==='J'?'入射 Stokes':pol==='U'?'無偏光':pol+' 偏光',
       dash:channels.length===1?null:pol==='U'?'2 3':pol==='P'||pol==='T'?'8 4':null,width:pol==='U'&&channels.length>1?1.5:1.95,
-      data:rows.map(r=>[r[prop],dataKey(q,pol,r)])}));
+      ...series(r=>dataKey(q,pol,r))}));
     if (simple && options.goals) {
       let n=0;
       for (const t of p.targets) {
@@ -3170,12 +3543,12 @@ const Charts=(()=>{
     }
     const refPol=v.pol==='B'?'U':v.pol;
     if(simple&&options.bare) lines.push({label:'無コート'+(refPol==='U'?'（無偏光）':''),color:palette.ref,width:1.4,dash:'6 4',
-      data:rows.map(r=>[r[prop],dataKey(q,refPol,Optics.sample(p,r.w,r.a,[]))])});
+      ...series(r=>dataKey(q,refPol,Optics.sample(p,r.w,r.a,[])))});
     if (reference&&simple) {
       const ref={...reference,probe:v,stokes:p.stokes};
       try {
         lines.push({label:'比較元 '+(refPol==='U'?'無偏光':refPol),color:palette.measure,width:1.6,dash:'3 3',
-          data:rows.map(r=>[r[prop],dataKey(q,refPol,Optics.sample(ref,r.w,r.a))])});
+          ...series(r=>dataKey(q,refPol,Optics.sample(ref,r.w,r.a)))});
       } catch (error) {
         root.insertAdjacentHTML('beforeend','<div class="warn">比較元　'+esc(error.message)+'</div>');
       }
@@ -3184,7 +3557,14 @@ const Charts=(()=>{
       if(m.a!==v.a||m.q!==q||!channels.includes(m.pol)) continue;
       lines.push({label:'実測 '+(id+1)+' '+m.pol,color:palette.measure,marker:true,data:m.curve,skip:true});
     }
-    const opt={lines,from,to,xlabel:spectrum?'波長 (nm)':'入射角 (°)',ylabel:qNames[q]+(unit?' ('+unit+')':''),
+    // A narrower viewport gets its own optical sweep at the original sample count.
+    // Keep the design probe and the raw target / measurement points unchanged.
+    function resample(a,b){
+      const cropped=spectrum?{...v,from:a,to:b}:{...v,a0:a,a1:b};
+      const samples=Optics.sweep({...p,probe:cropped},k);
+      return lines.map(l=>l.calculate?{...l,data:samples.map(r=>[r[prop],l.calculate(r)])}:l);
+    }
+    const opt={lines,from,to,quantity:q,resample,xlabel:spectrum?'波長 (nm)':'入射角 (°)',ylabel:qNames[q]+(unit?' ('+unit+')':''),
       phase,unit,xunit:spectrum?'nm':'°',probe:v[prop],choose:d=>onPick(prop,d),
       fixed:options.full&&simple?[0,100]:null};
     plot(root,k,opt);
@@ -3202,7 +3582,7 @@ const Charts=(()=>{
     root.insertAdjacentHTML('beforeend','<div class="scroll" style="max-height:136px"><table><thead><tr><th>層</th><th class="left">材料</th><th>厚さ (nm)</th><th>層内吸収 S (%)</th><th>層内吸収 P (%)</th></tr></thead><tbody>'+
       absorption.map((r,i)=>'<tr><td>'+r.layer+'</td><td class="left" data-user><span class="swatch" style="'+Colour.style(p.layers[i].m)+'">'+Colour.tag(p.layers[i].m)+'</span>'+esc(p.materials[p.layers[i].m].name)+'</td><td>'+terse(p.layers[i].d)+'</td><td>'+fmt(r.as,5)+'</td><td>'+fmt(r.ap,5)+'</td></tr>').join('')+'</tbody></table></div>');
   }
-  return {analysis,field,stop,dataKey};
+  return {analysis,field,plot,stop,dataKey};
 })();
 
 // The image is a sampled diagnostic. Tolerance and acceptance use Design.compile.
@@ -3214,51 +3594,70 @@ const AngleMap=(()=>{
     const signed=key[0]==='d',unit=signed?'pt':'%';
     const measure=r=>key==='dR'?r.rs-r.rp:key==='dT'?r.ts-r.tp:r[key];
     const W=Math.min(400,v.intervals)+1,H=Math.min(160,v.angleIntervals)+1;
-    const waves=Optics.lin(v.from,v.to,W-1),angles=Optics.lin(v.a0,v.a1,H-1);
     const ramp=Colour.ramp(Colour.pref.map,signed);
-    const values=new Float64Array(W*H);
-    let max=0;
-    for (let y=0;y<H;y++)for(let x=0;x<W;x++){
-      const value=measure(Optics.sample(p,waves[x],angles[H-1-y]));
-      values[y*W+x]=value;max=Math.max(max,Math.abs(value));
-    }
-    const high=display.full?100:Math.min(100,Math.max(1,Math.ceil(max*10)/10)),low=signed?-high:0;
     const bar=ramp.filter((_,i)=>i%5===0).map(rgb=>'rgb('+rgb.join(',')+')').join(',');
-    let ticks='';
-    for(let i=0;i<=4;i++){
-      ticks+='<span class="tick" style="top:100%;left:'+25*i+'%">'+terse(v.from+(v.to-v.from)*i/4,2)+'</span>'+
-        '<span class="tick ytick" style="bottom:'+25*i+'%">'+terse(v.a0+(v.a1-v.a0)*i/4,2)+'</span>'+
-        '<span class="tick vtick" style="bottom:'+25*i+'%">'+terse(low+(high-low)*i/4,2)+'</span>';
-    }
     el.innerHTML='<div class="bar"><label>特性<select data-map="q" aria-label="マップ特性">'+choice(choices,key)+'</select> '+unit+'</label>'+
-      '<span class="dim">'+W+' × '+H+' 点</span><div class="grow"></div>'+button('plotOptions','範囲…')+button('settings','配色…')+'</div>'+
+      '<span class="dim sampleCount"></span><div class="grow"></div>'+button('plotOptions','オプション')+button('settings','配色…')+'</div>'+
       '<div class="mapView"><canvas aria-label="波長と入射角による '+choices[key]+' の変化"></canvas>'+
-      '<span class="scale" style="background:linear-gradient(to top,'+bar+')"></span>'+ticks+
+      '<span class="scale" style="background:linear-gradient(to top,'+bar+')"></span><span class="mapTicks"></span>'+
       '<span class="axisX">波長 (nm)</span><span class="axisY">入射角 (°)</span><i class="probe"></i></div>'+
       '<div class="readout"></div>';
-    const canvas=el.querySelector('canvas'),cursor=el.querySelector('.probe'),label=el.querySelector('.readout');
-    canvas.width=W;canvas.height=H;
-    const ctx=canvas.getContext('2d'),pix=ctx.createImageData(W,H);
-    for(let i=0;i<values.length;i++) {
-      const b=Math.min(255,Math.max(0,Math.round(255*(values[i]-low)/(high-low))));
-      pix.data.set(ramp[b],4*i);pix.data[i*4+3]=255;
+    const host=el.querySelector('.mapView'),canvas=host.querySelector('canvas'),cursor=host.querySelector('.probe');
+    const label=el.querySelector('.readout'),size=el.querySelector('.sampleCount'),tickHost=host.querySelector('.mapTicks');
+    let waves,angles,x0,x1,y0,y1;
+    const point=(u,t)=>[waves[Math.round(u*(waves.length-1))],angles[Math.round(t*(angles.length-1))]];
+    const viewport=PlotView.attach('map',{
+      host,bar:el.querySelector('.bar'),hit:()=>canvas,readout:label,xunit:'nm',yunit:'°',
+      xlabel:Locale.t('波長 (nm)'),ylabel:Locale.t('入射角 (°)'),signature:[v.from,v.to,v.a0,v.a1].join(','),
+      redraw:()=>paint(W,H),fastDraw:()=>paint(Math.min(W,101),Math.min(H,41)),
+      hover:(u,t)=>mark(...point(u,t)),leave:()=>mark(v.w,v.a),
+      choose:(u,t)=>pick(...point(u,t).map(n=>+n.toFixed(8)))
+    });
+    viewport.setBase([v.from,v.to,v.a0,v.a1],[v.a0,v.a1]);
+    function number(n,span,extra=0){return terse(n,Math.min(12,Math.max(2+extra,Math.ceil(2-Math.log10(span))+extra)));}
+    function mark(w,a){
+      cursor.hidden=w<x0||w>x1||a<y0||a>y1;
+      if(cursor.hidden){label.textContent=Locale.t('マップ内をクリックして断面を選択');return;}
+      cursor.style.left=100*(w-x0)/(x1-x0)+'%';
+      cursor.style.bottom=100*(a-y0)/(y1-y0)+'%';
+      label.textContent=Locale.t(number(w,x1-x0,2)+' nm　'+number(a,y1-y0,2)+'°　'+choices[key]+' = '+fmt(measure(Optics.sample(p,w,a)),4)+' '+unit+'　　クリックで断面を選択');
     }
-    ctx.putImageData(pix,0,0);
-    function mark(w,a) {
-      cursor.hidden=w<v.from||w>v.to||a<v.a0||a>v.a1;
-      cursor.style.left=100*(w-v.from)/(v.to-v.from)+'%';
-      cursor.style.bottom=100*(a-v.a0)/(v.a1-v.a0)+'%';
-      label.textContent=Locale.t(cursor.hidden?'マップ内をクリックして断面を選択':terse(w)+' nm　'+terse(a)+'°　'+choices[key]+' = '+fmt(measure(Optics.sample(p,w,a)),4)+' '+unit+'　　クリックで断面を選択');
+    function paint(width,height){
+      [x0,x1,y0,y1]=viewport.range;
+      waves=Optics.lin(x0,x1,width-1);angles=Optics.lin(y0,y1,height-1);
+      const values=new Float64Array(width*height);
+      let max=0;
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+        const value=measure(Optics.sample(p,waves[x],angles[height-1-y]));
+        values[y*width+x]=value;max=Math.max(max,Math.abs(value));
+      }
+      const high=display.full?100:Math.min(100,Math.max(1,Math.ceil(max*10)/10)),low=signed?-high:0;
+      const sampleText=width+' × '+height+' 点';
+      size.textContent=Locale.t(sampleText);
+      host.setAttribute('aria-busy',String(width!==W||height!==H));
+      canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d'),pix=ctx.createImageData(width,height);
+      for(let i=0;i<values.length;i++){
+        const b=Math.min(255,Math.max(0,Math.round(255*(values[i]-low)/(high-low))));
+        pix.data.set(ramp[b],4*i);pix.data[i*4+3]=255;
+      }
+      ctx.putImageData(pix,0,0);
+      const tick=(a,b,i)=>number(a+(b-a)*i/4,b-a);
+      const xDigits=Math.max(...[0,1,2,3,4].map(i=>tick(x0,x1,i).length));
+      const yDigits=Math.max(...[0,1,2,3,4].map(i=>tick(y0,y1,i).length));
+      host.style.setProperty('--mapLeft',Math.max(55,29+6.2*yDigits)+'px');
+      let ticks='';
+      for(let i=0;i<=4;i++){
+        if(i%2===0||host.clientWidth>4*(xDigits*6.3+13)){
+          ticks+='<span class="tick xtick" style="top:100%;left:'+25*i+'%">'+tick(x0,x1,i)+'</span>';
+        }
+        ticks+='<span class="tick ytick" style="bottom:'+25*i+'%">'+tick(y0,y1,i)+'</span>'+
+          '<span class="tick vtick" style="bottom:'+25*i+'%">'+terse(low+(high-low)*i/4,3)+'</span>';
+      }
+      tickHost.innerHTML=ticks;
+      mark(v.w,v.a);
     }
-    function point(event) {
-      const b=canvas.getBoundingClientRect();
-      const grid=(t,size)=>Math.min(size-1,Math.max(0,Math.round(t*(size-1))));
-      return [waves[grid((event.clientX-b.left)/b.width,W)],angles[grid((b.bottom-event.clientY)/b.height,H)]];
-    }
-    canvas.onpointermove=e=>mark(...point(e));
-    canvas.onpointerleave=()=>mark(v.w,v.a);
-    canvas.onclick=e=>pick(...point(e).map(x=>+x.toFixed(8)));
-    mark(v.w,v.a);
+    paint(W,H);
   }
   return {draw};
 })();
@@ -3305,28 +3704,37 @@ const FilmPicker=(()=>{
     }
   }
 
-  // Two scales keep weak extinction visible. Sample the original knots as
-  // well as a regular grid. Pick an exact wavelength for the numeric readout.
-  function curves(r,lo,hi,w){
-    const waves=new Set(Optics.lin(lo,hi,220));
-    for(const t of [r.n,r.k,r.nk])if(t)for(const [x] of t)if(x>=lo&&x<=hi)waves.add(x);
-    if(w>=lo&&w<=hi)waves.add(w);
-    const points=[...waves].sort((a,b)=>a-b).map(x=>[x,...at(r,x)]);
+  // Use separate physical scales for the index and very small extinction
+  // coefficients. Include tabulated knots and evaluate clicks at the exact wavelength.
+  function clearCurves(){
+    for(const key of ['film-n','film-k']){Charts.stop(key);PlotView.clear(key);}
+  }
+  function curves(info,r,lo,hi,input,select){
+    const plots=info.querySelector('.nkPlots');
+    const updates=[];
     function chart(i){
-      const sym=i===1?'n':'k',colour=i===1?'#2856a4':'#a64b09';
+      const sym=i===1?'n':'k',color=i===1?'#2856a4':'#a64b09';
+      const exact=w=>at(r,w)[i-1];
+      function series(a,b){
+        const waves=new Set(Optics.lin(a,b,220));
+        for(const t of [r.n,r.k,r.nk])if(t)for(const [x] of t)if(x>=a&&x<=b)waves.add(x);
+        const w=input.valueAsNumber;if(w>=a&&w<=b)waves.add(w);
+        const data=[...waves].sort((a,b)=>a-b).map(x=>[x,exact(x)]);
+        return [{label:sym,color,data,width:1.65}];
+      }
+      const lines=series(lo,hi);
       let min=Infinity,max=-Infinity;
-      for(const p of points){min=Math.min(min,p[i]);max=Math.max(max,p[i]);}
-      const X=x=>66+279*(x-lo)/(hi-lo),Y=y=>min===max?45:76-61*(y-min)/(max-min);
-      const marker=w>=lo&&w<=hi?'<line class="previewMarker" x1="'+X(w)+'" y1="9" x2="'+X(w)+'" y2="78" stroke="#616d7c" stroke-dasharray="3 2"/>':'';
-      const line=points.map(p=>X(p[0]).toFixed(2)+','+Y(p[i]).toFixed(2)).join(' ');
-      return '<svg role="img" aria-label="'+sym+'(λ) · '+lo+' – '+hi+' nm" viewBox="0 0 360 98" class="nkPlot">'+
-        '<path fill="#fff" stroke="#c5d1df" d="M66 9H345V78H66Z"/><path stroke="#e0e6ec" d="M66 44H345M205.5 9V78"/>'+
-        '<text x="6" y="48" font-weight="bold" fill="'+colour+'">'+sym+'</text>'+
-        '<text x="62" y="18" text-anchor="end">'+number(max,4)+'</text><text x="62" y="77" text-anchor="end">'+number(min,4)+'</text>'+
-        '<text x="66" y="94">'+number(lo,6)+'</text><text x="205" y="94" text-anchor="middle">λ (nm)</text><text x="345" y="94" text-anchor="end">'+number(hi,6)+'</text>'+
-        marker+'<polyline points="'+line+'" fill="none" stroke-width="1.7" stroke="'+colour+'"/></svg>';
+      for(const [,value] of lines[0].data){min=Math.min(min,value);max=Math.max(max,value);}
+      const pad=max>min?Math.max((max-min)*.05,max*1e-12):max*.01||1e-6;
+      const el=document.createElement('div');el.className='nkGraph';el.id='plot-'+sym;plots.append(el);
+      updates.push(Charts.plot(el,'film-'+sym,{compact:true,from:lo,to:hi,quantity:r.id,
+        xlabel:'波長 (nm)',ylabel:sym,xunit:'nm',unit:'',exact,format:v=>number(v,7),
+        probe:()=>input.valueAsNumber,choose:select,lines,resample:series,fixed:[Math.max(0,min-pad),max+pad]}));
     }
-    return chart(1)+(r.hasK?chart(2):'<p class="warn">'+tr('k の収録なし。吸収は評価できません。','No k data. Absorption is unknown.')+'</p>');
+    chart(1);
+    if(r.hasK)chart(2);
+    else plots.insertAdjacentHTML('beforeend','<p class="warn">'+tr('k の収録なし。吸収は評価できません。','No k data. Absorption is unknown.')+'</p>');
+    return ()=>updates.forEach(refresh=>refresh?.());
   }
   function open(p,mode,layer,dialog,change){
     const isLayer=mode==='layer'&&p.layers.length>0;
@@ -3367,7 +3775,6 @@ const FilmPicker=(()=>{
       const from=b>a?a:r.lo,to=b>a?b:r.hi;
       const probe=probeW>=from&&probeW<=to?probeW:w>=from&&w<=to?w:(from+to)*.5;
       const [n,k]=at(r,probe);
-      const lines=curves(r,from,to,probe);
       const warning=fits(r)?'':'<div class="warn">'+tr('設計範囲をカバーしません。外挿不可。','Does not cover your design. No extrapolation.')+'</div>';
       const source='<a target="_blank" rel="noopener noreferrer" href="'+esc(F.url(r))+'">'+tr('原データ','Source data')+' ↗</a>';
       const kind=r.formula?'RII '+r.formula:'n · '+r.nCount;
@@ -3378,9 +3785,12 @@ const FilmPicker=(()=>{
         '<span>k = <b id="filmK">'+(r.hasK?number(k,7):tr('未収録','unavailable'))+'</b></span>'+
         (r.hasK?'<span title="α = 4πk / λ">α = <b id="filmAlpha">'+number(4e7*Math.PI*k/probe,6)+'</b> cm⁻¹</span>':'')+
         '<span class="grow"></span><span class="dim">'+kind+(r.hasK?' / k · '+r.kCount:'')+'</span></div>'+
-        '<div class="nkPlots">'+lines+'</div>'+warning+
+        '<div class="nkPlots"></div>'+warning+
         '<div class="filmVersion dim">'+tr('等方膜として計算','Isotropic model')+'　'+esc(r.id)+'　v2026-05-24 · CC0</div>';
-      const input=$('filmProbe'),markers=info.querySelectorAll('.previewMarker');
+      const input=$('filmProbe');
+      const update=curves(info,r,from,to,input,w=>{
+        input.value=Math.max(from,Math.min(to,+w.toPrecision(12)));preview();
+      });
       const preview=()=>{
         const v=input.valueAsNumber;
         $('dialogError').textContent='';
@@ -3388,35 +3798,25 @@ const FilmPicker=(()=>{
           input.setAttribute('aria-invalid','true');
           $('filmN').textContent=$('filmK').textContent='—';
           if(r.hasK)$('filmAlpha').textContent='—';
-          for(const marker of markers)marker.style.visibility='hidden';
           $('dialogError').textContent=tr('確認波長の範囲','Preview range')+' '+from+' – '+to+' nm';
         }else{
           input.removeAttribute('aria-invalid');
-          const x=66+279*(v-from)/(to-from),[n,k]=at(r,v);
+          const [n,k]=at(r,v);
           probeW=v;
-          for(const marker of markers){
-            marker.style.visibility='visible';
-            marker.setAttribute('x1',x);marker.setAttribute('x2',x);
-          }
           $('filmN').textContent=number(n,8);
           $('filmK').textContent=r.hasK?number(k,7):tr('未収録','unavailable');
           if(r.hasK)$('filmAlpha').textContent=number(4e7*Math.PI*k/v,6);
         }
-        ready();
+        update();ready();
       };
       input.oninput=preview;
       input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();preview();}};
-      for(const svg of info.querySelectorAll('.nkPlot')){
-        svg.onclick=e=>{
-          const x=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).x;
-          input.value=+Math.max(from,Math.min(to,from+(x-66)*(to-from)/279)).toPrecision(9);
-          preview();
-        };
-      }
     }
+    $('dialog').addEventListener('close',()=>{if(!$('dialog').open||selector.isConnected)clearCurves();},{once:true});
     let active;
     async function pick(row) {
       const ticket=++token;
+      clearCurves();
       $('dialogError').textContent='';
       active?.classList.remove('selected');active=row;
       chosen=row?.dataset.film||null;
@@ -3546,7 +3946,7 @@ const FilmPicker=(()=>{
   }
   function replace(project,results,file,changed=false,protect=false) {
     P.validate(project);
-    stopWorker();pushHistory();p=project;result=results;mc=null;reference=null;
+    stopWorker();pushHistory();PlotView.clear();p=project;result=results;mc=null;reference=null;
     searchOrigin=protect?[]:p.layers;
     filename=file;dirty=changed;idx=result?result.items.findIndex(r=>same(r.layers,p.layers)):-1;
     editTab='layers';optTab=result?'results':'targets';selected=selectedTarget=0;
@@ -3786,20 +4186,25 @@ const FilmPicker=(()=>{
     throw Error('コマンドは inspect、analyze、design、refine、tolerance です。');
   }
 
-  function dialog(title,content,submit,accept='適用',width=550) {
-    const el=$('dialog');
+  function dialog(title,content,submit,accept='適用',width=550,nested=false) {
+    const el=nested?document.createElement('dialog'):$('dialog');
+    const id=s=>nested?s+'Axes':s;
+    if(nested){
+      el.id='axesDialog';document.body.append(el);
+      el.addEventListener('close',()=>el.remove(),{once:true});
+    }
     el.style.width=width+'px';
-    el.innerHTML='<div class="titlebar"><b>'+esc(title)+'</b><div class="controls"><button id="xDlg" aria-label="閉じる" class="icon flat">'+icon('close')+'</button></div></div>'+
-      '<form novalidate>'+content+'<div role="alert" class="error" id="dialogError"></div><div class="actions">'+
-      (submit?'<button type="submit" class="primary">'+esc(accept)+'</button>':'')+'<button id="cancel" type="button">'+(submit?'キャンセル':'閉じる')+'</button></div></form>';
+    el.innerHTML='<div class="titlebar"><b>'+esc(title)+'</b><div class="controls"><button id="'+id('xDlg')+'" aria-label="閉じる" class="icon flat">'+icon('close')+'</button></div></div>'+
+      '<form novalidate>'+content+'<div role="alert" class="error" id="'+id('dialogError')+'"></div><div class="actions">'+
+      (submit?'<button type="submit" class="primary">'+esc(accept)+'</button>':'')+'<button id="'+id('cancel')+'" type="button">'+(submit?'キャンセル':'閉じる')+'</button></div></form>';
     Locale.paint(el);
-    $('xDlg').onclick=$('cancel').onclick=()=>el.close();
+    $(id('xDlg')).onclick=$(id('cancel')).onclick=()=>el.close();
     el.querySelector('form').onsubmit=e=>{
       e.preventDefault();
       try{
         const data=Object.fromEntries(new FormData(e.target));
         if(!submit||submit(data)!==false)el.close();
-      }catch(e){$('dialogError').textContent=t(e.message);}
+      }catch(e){$(id('dialogError')).textContent=t(e.message);}
     };
     if(!el.open)el.showModal();
   }
@@ -3883,6 +4288,24 @@ const FilmPicker=(()=>{
     updateStatus(saved?'配色を保存しました':'配色を反映しました（この画面のみ）');
   }
   function updateMap(w,a){change(x=>{x.probe.w=w;x.probe.a=a;},'マップの条件をグラフに反映しました','view');}
+  function plotRange(k) {
+    const chart=PlotView.get(k);
+    if(!chart?.range)return;
+    const original=chart.range;
+    const shown=original.map((value,i)=>PlotView.displayNumber(value,original[i|1]-original[i&2]));
+    const [x0,x1,y0,y1]=shown,[xlo,xhi,ylo,yhi]=chart.limits;
+    function axis(name,label,prefix,a,b,lo,hi,unit){
+      const bounds=Number.isFinite(hi)?lo+' – '+hi+' '+unit:'≥ '+lo+' '+unit;
+      return '<h3><span>'+name+'</span>　'+esc(label)+'</h3>'+
+        '<div class="rangeInputs">'+dInput('最小値',prefix+'Min',a)+dInput('最大値',prefix+'Max',b)+'</div>'+
+        '<p class="hint"><span>表示可能範囲</span>　'+esc(bounds)+'</p>';
+    }
+    dialog('軸の表示範囲',axis('横軸',chart.xlabel,'x',x0,x1,xlo,xhi,chart.xunit)+
+      axis('縦軸',chart.ylabel,'y',y0,y1,ylo,yhi,chart.yunit)+
+      '<p class="rangeHelp">ホイールで縦軸を拡大縮小。ドラッグで拡大、Alt＋ドラッグで縮小、Shift＋ドラッグで移動、ダブルクリックで全体表示。</p>'+
+      '<p class="hint">このグラフだけに適用します。設計条件と CSV の出力範囲は変わりません。</p>',
+      data=>PlotView.get(k)?.set(['xMin','xMax','yMin','yMax'].map((s,i)=>data[s]===shown[i]?original[i]:num(data[s]))),'適用',444,$('dialog').open);
+  }
   function settings() {
     const v=p.probe;
     dialog('表示設定', '<h3>分光特性</h3>'+grid([dInput('開始波長 (nm)','from',v.from),dInput('終了波長 (nm)','to',v.to),dInput('分割数','intervals',v.intervals)])+
@@ -3893,7 +4316,7 @@ const FilmPicker=(()=>{
         const next={...p.probe};
         for(const key of ['from','to','intervals','a0','a1','angleIntervals'])next[key]=num(data[key]);
         P.validate({...p,probe:next});
-        for(const k in display)display[k]=!!data[k];
+        for(const k of ['goals','bare','measured','full'])display[k]=!!data[k];
         change(x=>x.probe=next,'表示を更新しました','view');
       });
   }
@@ -4185,7 +4608,7 @@ const FilmPicker=(()=>{
   }
 
   const help={
-    guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>層を追加・編集した後の「自動設計」では、層順を保つ、同じ層数で材料も探す、層数から探し直す、の3つから選べます。「膜厚調整」は現在の層順と固定膜厚を保ちます。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>左上の矢印で「作業領域」を開き、ピンを押すと左に固定できます。矢印で一時的に隠し、もう一度開くと固定した状態に戻ります。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
+    guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>層を追加・編集した後の「自動設計」では、層順を保つ、同じ層数で材料も探す、層数から探し直す、の3つから選べます。「膜厚調整」は現在の層順と固定膜厚を保ちます。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。ホイールは縦軸だけを拡大・縮小します。ドラッグで範囲を拡大し、Alt＋ドラッグで縮小、Shift＋ドラッグで移動できます。［軸範囲…］で数値を指定し、［全体］またはダブルクリックで戻します。</p><p>物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>左上の矢印で「作業領域」を開き、ピンを押すと左に固定できます。矢印で一時的に隠し、もう一度開くと固定した状態に戻ります。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
     physics:['計算条件と制限','<h3>光学モデル</h3><p>受動・等方・平行平面の膜を対象に、複素屈折率 N = n + ik、時間因子 exp(−iωt) で S/P 別の電場とパワーを計算します。屈折率を指定する入射側は無吸収です。k を含む半無限基板の T は基板に流入するパワーで、A は膜内の吸収です。</p><p>局所軸は P = S × 伝搬方向。膜の n, k は波長ごとに分散式または表の線形補間で求めます。α = 4πk/λ は材料の強度吸収係数です。文献の結晶軸を指定した値も等方膜の値として扱います。位相差は arg(P · S*)。無偏光の強度は S/P の算術平均です。厚い透明基板の裏面は非干渉の多重反射です。散乱、異方性、裏面コートを含みません。</p><h3>評価と順位</h3><p>各仕様の重みを波長・角度・偏光に等分します。上限・下限では一方的な超過を偏差とします。探索時は許容差を超えた偏差に加点します。順位は全点適合の案を先とし、適合案は RMSE、未達案は最大超過量 ＋ 0.02 × RMSE に、それぞれ層ペナルティ × 層数を加えた値が小さい順です。</p><p>材料列と膜厚は遺伝的探索、減衰最小二乗法、座標探索を組み合わせます。「KKT-SQP で仕上げる」が有効な場合、随伴法で全層の感度を求め、膜厚の上下限と分光仕様を考慮して追加調整します。0.1 nm に丸めて検証し、順位が改善した案だけを採用します。探索中は各帯域最大 40 分割と入力点、最終検証は設定分割数と入力点・分散節点で再計算します。離散点間の性能や大域最適性は保証しません。相対コストは各膜厚 × 材料係数の合計です。</p>'],
     agent:['AI から使う','<p>［ファイル → 設計を保存］で現在の設計を JSON に保存します。［ヘルプ］から Windows CLI (x64) または Mac CLI（試用版）を入手できます。既存の層を保つ場合は <code>refine</code> を使います。材料の文献 ID や単位、固定層を維持したまま、必要な変更だけを AI に依頼してください。</p><p>作成した JSON を［開く］から読み込み、［表示 → システムコンソール］で <code>inspect</code> と <code>analyze</code> を1つずつ実行します。使用材料、入射角、偏光、吸収、判定点を確認してください。</p><p>計算は端末内で完結します。学習済みモデルの組み込みや外部 API への自動送信はありません。</p>'],
     about:['co-film 0.3','<p>光学薄膜の設計・解析　オフライン試作版</p><p>膜材データは RefractiveIndex.INFO v2026-05-24（CC0）。成膜条件によって n, k は変わります。実成膜は未検証です。</p>']
@@ -4267,6 +4690,7 @@ const FilmPicker=(()=>{
         dialog('入射 Stokes ベクトル',grid(keys.map((k,i)=>dInput(k,k,p.stokes[i])),'compact')+
           '<p>I > 0、Q² + U² + V² ≤ I²　　局所軸 (P, S)</p>',d=>change(x=>x.stokes=keys.map(k=>num(d[k])),'入射偏光を変更しました',p.targets.some(t=>t.pol==='J')?'all':'meas'));break;
       case 'settings':desk.open('settings');break;
+      case 'plotRange':plotRange(arg);break;
       case 'plotOptions':settings();break;
       case 'paletteDefault':setColours(Colour.defaults);break;
       case 'measureImport':measured();break;
