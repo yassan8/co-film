@@ -10,6 +10,14 @@ Design optical thin films from material choices and spectral targets. Compare re
 
 [導入と使用例](https://yassan8.github.io/co-film/manual/ja/cli.html) · [Setup and examples](https://yassan8.github.io/co-film/manual/en/cli.html)
 
+## [Mac CLI 試用版 / Preview (Apple silicon · Intel)](https://github.com/yassan8/co-film/releases/tag/v0.4.0-mac.1)
+
+Mac 実機での起動と Metal 動作は未確認です。配布物は Developer ID 未署名・未公証です。
+
+Startup and Metal execution have not been tested on a Mac. This preview has no co-film Developer ID signature or Apple notarization.
+
+[導入と動作診断](https://yassan8.github.io/co-film/manual/ja/mac.html) · [Setup and diagnostics](https://yassan8.github.io/co-film/manual/en/mac.html)
+
 ## 最初の設計 / First design
 
 [4層の反射防止膜を調べる](https://yassan8.github.io/co-film/manual/ja/start.html) · [Explore a four-layer AR coating](https://yassan8.github.io/co-film/manual/en/start.html)

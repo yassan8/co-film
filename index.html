@@ -1499,12 +1499,13 @@ const Design = ((O,P,SQP) => {
     }
     const list=Array.from(groups.values());
     let evals=0;
-    function run(layers,details=false,residual=null,feasibility=false) {
-      evals++;
+    function run(layers,details=false,residual=null,feasibility=false,powers=null,offset=0) {
+      if(!powers)evals++;
       let e=0,violation2=0,max=0,excess=-Infinity,pos=0,worst=null;
       const report=details?specs.map((_,i)=>({row:i+1,min:Infinity,max:-Infinity,peak:0,excess:-Infinity,points:0})):null;
       for (let k=0;k<list.length;k++) {
-        const g=list[k],r=O.power(g.z,layers);
+        const g=list[k],i=offset+4*k;
+        const r=powers?{rs:powers[i],rp:powers[i+1],ts:powers[i+2],tp:powers[i+3]}:O.power(g.z,layers);
         for (let j=0;j<g.terms.length;j++) {
           const t=g.terms[j],v=O.value(r,t.q,t.f);
           const diff=v-t.target;
@@ -1543,7 +1544,7 @@ const Design = ((O,P,SQP) => {
         worst,report,points:count,thickness:sum(layers,l=>l.d),cost:sum(layers,l=>l.d*p.materials[l.m].rate)};
     }
     const model=(ls,vars)=>{evals++;return SQP.linearize(O,list,count,ls,vars);};
-    return {run,count,model,feasible:{run:(l,d,r)=>run(l,d,r,true),count,continuous:true},get evals(){return evals;}};
+    return {run,count,model,grid:list,feasible:{run:(l,d,r)=>run(l,d,r,true),count,continuous:true},get evals(){return evals;}};
   }
   function analyze(p,layers=p.layers) {
     P.validate(p);
@@ -1632,7 +1633,9 @@ const Design = ((O,P,SQP) => {
     return layers;
   }
   function rank(a,b){return Number(b.pass)-Number(a.pass)||a.merit-b.merit||a.cost-b.cost;}
-  function optimize(p,kind='design',progress=()=>{}) {
+  // One search for both the synchronous UI and asynchronous batch evaluators.
+  // Only independent proposals in one generation may be evaluated together.
+  function* searchSteps(p,kind='design',progress=()=>{},batches=false) {
     P.validate(p);
     const s=p.search,all=p.materials.map((m,i)=>m.use?i:-1).filter(i=>i>=0);
     const current=kind==='refine';
@@ -1698,8 +1701,19 @@ const Design = ((O,P,SQP) => {
       const update=d=>progress(start+d*span,count+' 層を探索中');
       update(0);
       let pop=[];
-      const add=layers=>pop.push({layers,v:ev.run(layers)});
-      const trim=()=>{pop.sort((a,b)=>a.v-b.v);pop.length=Math.min(12,pop.length);};
+      const add=layers=>pop.push({layers,v:batches?null:ev.run(layers)});
+      function* trim(){
+        if(batches){
+          const fresh=pop.filter(r=>r.v===null);
+          const values=yield {stacks:fresh.map(r=>r.layers),retained:pop.filter(r=>r.v!==null).map(r=>r.v),ev};
+          if(values){
+            P.check(values.length===fresh.length&&values.every(Number.isFinite),'Invalid batch score');
+            extra+=fresh.length;
+          }
+          fresh.forEach((item,i)=>{item.v=values?values[i]:ev.run(item.layers);});
+        }
+        pop.sort((a,b)=>a.v-b.v);pop.length=Math.min(12,pop.length);
+      }
       function create(pair=null) {
         const ls=[];
         for (let i=0;i<count;i++) {
@@ -1718,7 +1732,7 @@ const Design = ((O,P,SQP) => {
         }
       }
       for(let j=0;j<26;j++) add(create());
-      trim();
+      yield* trim();
       for(let gen=0;gen<s.steps;gen++) {
         if (gen%5===0) update(.8*gen/s.steps);
         const pool=pop.slice();
@@ -1739,7 +1753,7 @@ const Design = ((O,P,SQP) => {
           }
           add(ls);
         }
-        trim();
+        yield* trim();
       }
       update(.82);
       prev=refine(p,pop[0].layers,ev,12);
@@ -1773,13 +1787,34 @@ const Design = ((O,P,SQP) => {
     return {items:items.sort(rank),optimizer:stats,evals:ev.evals+dense.evals+extra};
   }
 
-  function tolerance(p,layers=p.layers,progress=()=>{},sensitivity=true) {
+  function optimize(p,kind='design',progress=()=>{}) {
+    return searchSteps(p,kind,progress,false).next().value;
+  }
+  async function optimizeBatches(p,score) {
+    const search=searchSteps(p,'design',()=>{},true);
+    let state=search.next();
+    while(!state.done)state=search.next(await score(state.value));
+    return state.value;
+  }
+  // Each Gaussian draw uses exactly two LCG steps. Skip ahead to the
+  // first trial of a chunk so worker scheduling never changes its samples.
+  function trialSeed(seed,skip) {
+    let a=1664525,c=1013904223;
+    while(skip>0){
+      if(skip%2)seed=(Math.imul(a,seed)+c)>>>0;
+      c=Math.imul(a+1,c)>>>0;a=Math.imul(a,a)>>>0;
+      skip=Math.floor(skip/2);
+    }
+    return seed;
+  }
+  function tolerancePart(p,layers,first,runs,sensitivity=false,progress=()=>{}) {
     P.validate(p);
     const ids=idsFor(layers),ev=compile(p,p.search.grid,ids),e=p.error;
-    const rand=random(e.seed),normal=()=>Math.sqrt(-2*Math.log(rand()))*Math.cos(2*Math.PI*rand());
-    const nominal=ev.run(layers,true);
+    const draws=1+2*layers.length+(e.index?p.materials.length:0);
+    const rand=random(trialSeed(e.seed,2*first*draws)),normal=()=>Math.sqrt(-2*Math.log(rand()))*Math.cos(2*Math.PI*rand());
     const risks=[];
     if (sensitivity) {
+      const nominal=ev.run(layers,true);
       for (const [i,l] of layers.entries()) {
         const x=copy(layers),v=[];
         for(const sign of [-1,1]) {
@@ -1793,7 +1828,7 @@ const Design = ((O,P,SQP) => {
     }
     const residuals=[],margin=[];
     let pass=0,clipped=0;
-    for (let i=0;i<e.runs;i++) {
+    for (let i=0;i<runs;i++) {
       const common=normal()*e.common/100;
       const stack=layers.map(({m,d})=>{
         const value=d*(1+common+normal()*e.relative/100)+normal()*e.absolute;
@@ -1804,13 +1839,27 @@ const Design = ((O,P,SQP) => {
       const r=sample.run(stack,true);
       if (r.pass) pass++;
       residuals.push(r.rmse);margin.push(r.excess);
-      if (i%8===0||i+1===e.runs) progress((i+1)/e.runs,'公差解析 '+(i+1)+' / '+e.runs);
+      if (i%8===0||i+1===runs) progress((i+1)/runs,'公差解析 '+(i+1)+' / '+runs);
     }
-    const n=e.runs,rate=pass/n,z=1.95996398454,h=z*z/n;
+    return {first,runs,residuals,margin,pass,clipped,risks};
+  }
+  function combineTolerance(parts,n) {
+    let done=0;
+    for(const part of parts){
+      P.check(part.first===done&&part.runs===part.residuals.length&&part.runs===part.margin.length,'Invalid trial range');
+      done+=part.runs;
+    }
+    P.check(done===n,'Missing trials');
+    const pass=sum(parts,x=>x.pass),clipped=sum(parts,x=>x.clipped),risks=parts.flatMap(x=>x.risks);
+    const residuals=parts.flatMap(x=>x.residuals),margin=parts.flatMap(x=>x.margin);
+    const rate=pass/n,z=1.95996398454,h=z*z/n;
     const center=(rate+h/2)/(1+h),span=z*Math.sqrt((rate*(1-rate)+h/4)/n)/(1+h);
     const pct=(x,q)=>x.slice().sort((a,b)=>a-b)[Math.max(0,Math.ceil(q*n)-1)];
     return {runs:n,pass,yield:100*rate,ci95:[Math.max(0,center-span)*100,Math.min(1,center+span)*100],
       p50:pct(residuals,.5),p95:pct(residuals,.95),excess95:pct(margin,.95),clipped,risks};
+  }
+  function tolerance(p,layers=p.layers,progress=()=>{},sensitivity=true) {
+    return combineTolerance([tolerancePart(p,layers,0,p.error.runs,sensitivity,progress)],p.error.runs);
   }
   // A rank is meaningful only after all candidates have been checked
   // under the current error model. Do not treat an untested row as a failure.
@@ -1830,7 +1879,7 @@ const Design = ((O,P,SQP) => {
     return optimize(p,op,progress);
   }
   const constrained=(p,layers,ev,limit=30,progress)=>SQP.solve(p,layers,ev,limit,rank,bounds(p),progress);
-  return {analyze,compile,optimize,tolerance,job,rank,refine,constrained,recommendation};
+  return {analyze,compile,optimize,optimizeBatches,tolerance,tolerancePart,combineTolerance,job,rank,refine,constrained,recommendation};
 })(typeof module==='undefined'?Optics:require('./optics.js'),typeof module==='undefined'?Project:require('./project.js'),typeof module==='undefined'?FilmSQP:require('./sqp.js'));
 if (typeof module!=='undefined') module.exports=Design;
 else if (typeof document==='undefined') {
@@ -1886,6 +1935,7 @@ co-film 0.3　光学薄膜設計|co-film 0.3 · Optical thin film design
 設定|Settings
 ヘルプ|Help
 Manual（日本語）|Manual (Japanese)
+Mac CLI（試用版）|Mac CLI (Preview)
 設計|Design
 操作|Tools
 新規作成|New
@@ -2477,7 +2527,7 @@ const HelpEN={
  <p>The local axis P = S × propagation direction. Relative phase is arg(P · S*). Unpolarized intensity is the mean of S and P. An optional uncoated rear surface uses incoherent multiple reflections in a thick transparent substrate. Film n and k use wavelength-dependent formulas and linear interpolation of tables. The intensity absorption coefficient is α = 4πk/λ. Directional data are treated as scalar indices. The model omits scattering and anisotropy.</p>
  <h3>Evaluation and ranking</h3><p>Each target weight is shared across its wavelengths, angles and polarization channels. Upper and lower bounds use one-sided errors. The search penalizes violations beyond tolerance. Passing solutions rank first by RMSE plus the layer penalty times the number of layers. Other solutions use the largest violation plus 0.02 × RMSE and the same layer penalty.</p>
  <p>The search uses genetic optimization, damped least squares and coordinate searches. Finish with KKT-SQP uses adjoint sensitivities to account for spectral targets and thickness bounds. After rounding to 0.1 nm, only improvements on the validation grid are retained. Early evaluations use up to 40 intervals per band plus user samples. Validation uses the requested intervals, input samples and dispersion knots. Performance between samples and global optimality are unverified. Relative cost is the sum of thickness times material rate.</p>`,
- agent:`<p>Save the current design as JSON using File → Save design. Get the CLI from Help → Windows CLI (x64). Use <code>refine</code> to preserve the current stack. Ask your assistant to keep source IDs, units and locked layers unchanged while editing the requested settings.</p>
+ agent:`<p>Save the current design as JSON using File → Save design. Get the Windows CLI (x64) or Mac CLI (Preview) from Help. Use <code>refine</code> to preserve the current stack. Ask your assistant to keep source IDs, units and locked layers unchanged while editing the requested settings.</p>
  <p>Open the updated JSON and choose View → System console. Run <code>inspect</code> and <code>analyze</code> separately. Check materials, angles, polarization, absorption and verification points.</p>
  <p>Calculations run locally. There is no built-in trained model or automatic upload to an external API.</p>`,
  about:`<p>Offline prototype for optical thin film design and analysis.</p><p>Film data from RefractiveIndex.INFO v2026-05-24 (CC0). Verify source conditions against your own process. Manufacturing results have not been validated.</p>`
@@ -2527,7 +2577,7 @@ const Desktop=(()=>{
       ['ウィンドウ',[['tile','自動整列'],['cascade','重ねて表示'],['reset','標準配置に戻す'],null,...list().map(k=>['show:'+k,descriptions[k][0],state(k).folded?'折りたたみ':k===active?'選択中':''])]],
       ['最適化','optimize'],
       ['解析',[...['spectrum','angle','map','polarization','field','table','check','tolerance','measure'].map(k=>['show:'+k,descriptions[k][0]])]],
-      ['設定','settings'],['ヘルプ',[['manual:ja','Manual（日本語）','↗'],['manual:en','Manual (ENG)','↗'],['manual:cli','Windows CLI (x64)','↗'],null,['guide','操作ガイド'],['physics','計算条件と制限'],['agent','AI から使う'],['about','co-film について']]]
+      ['設定','settings'],['ヘルプ',[['manual:ja','Manual（日本語）','↗'],['manual:en','Manual (ENG)','↗'],['manual:cli','Windows CLI (x64)','↗'],['manual:mac','Mac CLI（試用版）','↗'],null,['guide','操作ガイド'],['physics','計算条件と制限'],['agent','AI から使う'],['about','co-film について']]]
     ];
   }
   function hideMenu() {
@@ -4091,7 +4141,7 @@ const FilmPicker=(()=>{
   const help={
     guide:['操作ガイド', '<h3>設計を始める</h3><ol><li>「薄膜編集」で材料・分散、入射媒質・基板を確認します。右の「基板」列には基準波長での n と k を表示します。硝種名からカタログ、n と k から基板条件を開けます。「断面図」には現在の層番号と成膜順が並びます。</li><li>「最適化 → 目標仕様」で波長帯、入射角、偏光、目標と許容差を指定します。複数の仕様を追加できます。</li><li>層を追加・編集した後の「自動設計」では、層順を保つ、同じ層数で材料も探す、層数から探し直す、の3つから選べます。「膜厚調整」は現在の層順と固定膜厚を保ちます。</li><li>候補行を選ぶと表とグラフが切り替わります。「構成比較」で現在の案を固定し、別の行を選ぶと2案を比較できます。</li><li>「歩留まり比較」で誤差への強さを比較します。公差解析で誤差を設定できます。</li></ol><h3>膜材カタログ</h3><p>膜の材料欄の「膜材カタログ」は選択した層だけを変えます。「材料・分散」の文献名から変えると、その材料の全層が切り替わります。設計範囲全体の n, k を収録した文献を優先し、成膜条件を確認します。k の 0* は無吸収の仮定です。分光特性で「吸収率 A」を確認できます。</p><h3>グラフと編集</h3><p>グラフをクリックするともう一方のグラフの条件が変わります。物理膜厚と QWOT は直接入力できます。QWOT = 4nd/λ（基準波長、垂直入射換算）。行頭をドラッグして層を並べ替えられます。</p><p>「ウィンドウ → 自動整列」で開いた画面を並べます。タイトルバーをダブルクリックすると最大化、Esc で元に戻ります。変更後は「ファイル → 設計を保存」で JSON を手元に保存します。</p>'],
     physics:['計算条件と制限','<h3>光学モデル</h3><p>受動・等方・平行平面の膜を対象に、複素屈折率 N = n + ik、時間因子 exp(−iωt) で S/P 別の電場とパワーを計算します。屈折率を指定する入射側は無吸収です。k を含む半無限基板の T は基板に流入するパワーで、A は膜内の吸収です。</p><p>局所軸は P = S × 伝搬方向。膜の n, k は波長ごとに分散式または表の線形補間で求めます。α = 4πk/λ は材料の強度吸収係数です。文献の結晶軸を指定した値も等方膜の値として扱います。位相差は arg(P · S*)。無偏光の強度は S/P の算術平均です。厚い透明基板の裏面は非干渉の多重反射です。散乱、異方性、裏面コートを含みません。</p><h3>評価と順位</h3><p>各仕様の重みを波長・角度・偏光に等分します。上限・下限では一方的な超過を偏差とします。探索時は許容差を超えた偏差に加点します。順位は全点適合の案を先とし、適合案は RMSE、未達案は最大超過量 ＋ 0.02 × RMSE に、それぞれ層ペナルティ × 層数を加えた値が小さい順です。</p><p>材料列と膜厚は遺伝的探索、減衰最小二乗法、座標探索を組み合わせます。「KKT-SQP で仕上げる」が有効な場合、随伴法で全層の感度を求め、膜厚の上下限と分光仕様を考慮して追加調整します。0.1 nm に丸めて検証し、順位が改善した案だけを採用します。探索中は各帯域最大 40 分割と入力点、最終検証は設定分割数と入力点・分散節点で再計算します。離散点間の性能や大域最適性は保証しません。相対コストは各膜厚 × 材料係数の合計です。</p>'],
-    agent:['AI から使う','<p>［ファイル → 設計を保存］で現在の設計を JSON に保存します。［ヘルプ → Windows CLI (x64)］から CLI を入手できます。既存の層を保つ場合は <code>refine</code> を使います。材料の文献 ID や単位、固定層を維持したまま、必要な変更だけを AI に依頼してください。</p><p>作成した JSON を［開く］から読み込み、［表示 → システムコンソール］で <code>inspect</code> と <code>analyze</code> を1つずつ実行します。使用材料、入射角、偏光、吸収、判定点を確認してください。</p><p>計算は端末内で完結します。学習済みモデルの組み込みや外部 API への自動送信はありません。</p>'],
+    agent:['AI から使う','<p>［ファイル → 設計を保存］で現在の設計を JSON に保存します。［ヘルプ］から Windows CLI (x64) または Mac CLI（試用版）を入手できます。既存の層を保つ場合は <code>refine</code> を使います。材料の文献 ID や単位、固定層を維持したまま、必要な変更だけを AI に依頼してください。</p><p>作成した JSON を［開く］から読み込み、［表示 → システムコンソール］で <code>inspect</code> と <code>analyze</code> を1つずつ実行します。使用材料、入射角、偏光、吸収、判定点を確認してください。</p><p>計算は端末内で完結します。学習済みモデルの組み込みや外部 API への自動送信はありません。</p>'],
     about:['co-film 0.3','<p>光学薄膜の設計・解析　オフライン試作版</p><p>膜材データは RefractiveIndex.INFO v2026-05-24（CC0）。成膜条件によって n, k は変わります。実成膜は未検証です。</p>']
   };
   function sectionGuide(){
@@ -4112,7 +4162,7 @@ const FilmPicker=(()=>{
     }
     switch(cmd) {
       case 'manual':{
-        const path=arg==='cli'?'manual/'+Locale.lang+'/cli.html':'manual/'+(arg==='en'?'en':'ja')+'/index.html';
+        const path=arg==='cli'||arg==='mac'?'manual/'+Locale.lang+'/'+arg+'.html':'manual/'+(arg==='en'?'en':'ja')+'/index.html';
         window.open(new URL(path,location.href).href,'_blank','noopener,noreferrer');
         break;
       }
